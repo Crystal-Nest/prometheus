@@ -61,6 +61,6 @@ public final class FMLSetupEventsHandler {
    */
   @SubscribeEvent
   public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-    event.registerBlockEntityRenderer(FireManager.getCustomCampfireEntityType().get(), CampfireRenderer::new);
+    event.registerBlockEntityRenderer(FireManager.getVariantCampfireEntityType().get(), CampfireRenderer::new);
   }
 }

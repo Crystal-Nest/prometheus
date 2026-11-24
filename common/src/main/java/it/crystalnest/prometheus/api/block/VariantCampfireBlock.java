@@ -2,7 +2,7 @@ package it.crystalnest.prometheus.api.block;
 
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
-import it.crystalnest.prometheus.api.block.entity.CustomCampfireBlockEntity;
+import it.crystalnest.prometheus.api.block.entity.VariantCampfireBlockEntity;
 import it.crystalnest.prometheus.api.type.FireTyped;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Custom campfire block.
  */
-public class CustomCampfireBlock extends CampfireBlock implements FireTyped {
+public class VariantCampfireBlock extends CampfireBlock implements FireTyped {
   /**
    * Fire type.
    */
@@ -39,7 +39,7 @@ public class CustomCampfireBlock extends CampfireBlock implements FireTyped {
    * @param spawnParticles whether to spawn crackling particles.
    * @param properties block properties.
    */
-  public CustomCampfireBlock(Identifier fireType, boolean spawnParticles, Properties properties) {
+  public VariantCampfireBlock(Identifier fireType, boolean spawnParticles, Properties properties) {
     this(fireType, spawnParticles, true, properties);
   }
 
@@ -49,7 +49,7 @@ public class CustomCampfireBlock extends CampfireBlock implements FireTyped {
    * @param addDefaultProperties whether to add default block properties.
    * @param properties block properties.
    */
-  public CustomCampfireBlock(Identifier fireType, boolean spawnParticles, boolean addDefaultProperties, Properties properties) {
+  public VariantCampfireBlock(Identifier fireType, boolean spawnParticles, boolean addDefaultProperties, Properties properties) {
     super(spawnParticles, Math.round(FireManager.getProperty(fireType, Fire::getDamage)), (addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? FireManager.light(fireType) : 0));
     this.fireType = fireType;
   }
@@ -66,44 +66,44 @@ public class CustomCampfireBlock extends CampfireBlock implements FireTyped {
 
   /**
    * Return the {@link BlockEntityType} for the custom campfire block entity.<br>
-   * Override to change it with a more specific one if you registered a different {@link BlockEntityType} for a subclass of {@link CustomCampfireBlockEntity}.
+   * Override to change it with a more specific one if you registered a different {@link BlockEntityType} for a subclass of {@link VariantCampfireBlockEntity}.
    *
    * @return {@link BlockEntityType}.
    */
-  protected BlockEntityType<@NotNull CustomCampfireBlockEntity> getBlockEntityType() {
-    return FireManager.getCustomCampfireEntityType().get();
+  protected BlockEntityType<@NotNull VariantCampfireBlockEntity> getBlockEntityType() {
+    return FireManager.getVariantCampfireEntityType().get();
   }
 
   /**
    * Return the {@link CampfireBlockEntity#particleTick(Level, BlockPos, BlockState, CampfireBlockEntity)} override for the custom campfire block entity.<br>
-   * Override to change it with a more specific one if you subclass {@link CustomCampfireBlockEntity}.
+   * Override to change it with a more specific one if you subclass {@link VariantCampfireBlockEntity}.
    *
    * @return {@link CampfireBlockEntity#particleTick(Level, BlockPos, BlockState, CampfireBlockEntity)} custom override.
    */
   protected BlockEntityTicker<@NotNull CampfireBlockEntity> particleTick() {
-    return CustomCampfireBlockEntity::particleTick;
+    return VariantCampfireBlockEntity::particleTick;
   }
 
   /**
    * Return the {@link CampfireBlockEntity#cookTick(ServerLevel, BlockPos, BlockState, CampfireBlockEntity, RecipeManager.CachedCheck)} override for the custom campfire block entity.<br>
-   * Override to change it with a more specific one if you subclass {@link CustomCampfireBlockEntity}.
+   * Override to change it with a more specific one if you subclass {@link VariantCampfireBlockEntity}.
    * The input {@link Level} for the returned {@link BlockEntityTicker} can be safely cast into a {@link ServerLevel} as this method will only be called with a previous check.
    *
    * @param cachedCheck {@link RecipeManager.CachedCheck} for fast retrieval of recipes.
    * @return {@link CampfireBlockEntity#cookTick(ServerLevel, BlockPos, BlockState, CampfireBlockEntity, RecipeManager.CachedCheck)} custom override.
    */
   protected <T extends Recipe<@NotNull SingleRecipeInput>> BlockEntityTicker<@NotNull CampfireBlockEntity> cookTick(RecipeManager.CachedCheck<@NotNull SingleRecipeInput, @NotNull T> cachedCheck) {
-    return (level, pos, state, blockEntity) -> CustomCampfireBlockEntity.cookTickGeneric((ServerLevel) level, pos, state, blockEntity, cachedCheck);
+    return (level, pos, state, blockEntity) -> VariantCampfireBlockEntity.cookTickGeneric((ServerLevel) level, pos, state, blockEntity, cachedCheck);
   }
 
   /**
    * Return the {@link CampfireBlockEntity#cooldownTick(Level, BlockPos, BlockState, CampfireBlockEntity)} override for the custom campfire block entity.<br>
-   * Override to change it with a more specific one if you subclass {@link CustomCampfireBlockEntity}.
+   * Override to change it with a more specific one if you subclass {@link VariantCampfireBlockEntity}.
    *
    * @return {@link CampfireBlockEntity#cooldownTick(Level, BlockPos, BlockState, CampfireBlockEntity)} custom override.
    */
   protected BlockEntityTicker<@NotNull CampfireBlockEntity> cooldownTick() {
-    return CustomCampfireBlockEntity::cooldownTick;
+    return VariantCampfireBlockEntity::cooldownTick;
   }
 
   /**
@@ -126,12 +126,12 @@ public class CustomCampfireBlock extends CampfireBlock implements FireTyped {
    */
   @Override
   public @NotNull BlockEntity newBlockEntity(@NotNull BlockPos pos, @NotNull BlockState state) {
-    return new CustomCampfireBlockEntity(pos, state);
+    return new VariantCampfireBlockEntity(pos, state);
   }
 
   /**
    * Handles custom block entity.<br>
-   * To change the block entity used, override the other specific methods in {@link CustomCampfireBlock}.
+   * To change the block entity used, override the other specific methods in {@link VariantCampfireBlock}.
    *
    * @param level level.
    * @param state block state.
@@ -142,7 +142,7 @@ public class CustomCampfireBlock extends CampfireBlock implements FireTyped {
   @Nullable
   @Override
   public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, @NotNull BlockState state, @NotNull BlockEntityType<T> blockEntityType) {
-    BlockEntityType<@NotNull CustomCampfireBlockEntity> customBlockEntityType = getBlockEntityType();
+    BlockEntityType<@NotNull VariantCampfireBlockEntity> customBlockEntityType = getBlockEntityType();
     if (level.isClientSide()) {
       return state.getValue(LIT) ? createTickerHelper(blockEntityType, customBlockEntityType, particleTick()) : null;
     } else {

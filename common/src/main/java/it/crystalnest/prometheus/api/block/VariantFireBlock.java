@@ -24,9 +24,9 @@ import net.minecraft.world.level.material.PushReaction;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Custom fire block.
+ * Fire source block that survives on its configured base blocks.
  */
-public class CustomFireBlock extends BaseFireBlock implements FireTyped {
+public class VariantFireBlock extends BaseFireBlock implements FireTyped {
   /**
    * Fire max age property.
    */
@@ -49,20 +49,20 @@ public class CustomFireBlock extends BaseFireBlock implements FireTyped {
 
   /**
    * @param fireType fire type.
-   * @param base {@link CustomFireBlock#base}.
+   * @param base {@link VariantFireBlock#base}.
    * @param properties block properties.
    */
-  public CustomFireBlock(Identifier fireType, TagKey<Block> base, Properties properties) {
+  public VariantFireBlock(Identifier fireType, TagKey<Block> base, Properties properties) {
     this(fireType, base, true, properties);
   }
 
   /**
    * @param fireType fire type.
-   * @param base {@link CustomFireBlock#base}.
+   * @param base {@link VariantFireBlock#base}.
    * @param addDefaultProperties whether to add default block properties.
    * @param properties block properties.
    */
-  public CustomFireBlock(Identifier fireType, TagKey<Block> base, boolean addDefaultProperties, Properties properties) {
+  public VariantFireBlock(Identifier fireType, TagKey<Block> base, boolean addDefaultProperties, Properties properties) {
     super((addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(FireManager.lightLevel(fireType)), FireManager.getProperty(fireType, Fire::getDamage));
     registerDefaultState(stateDefinition.any().setValue(AGE, 0));
     this.fireType = fireType;
@@ -133,7 +133,7 @@ public class CustomFireBlock extends BaseFireBlock implements FireTyped {
   }
 
   /**
-   * Simplified version of {@link CustomFireBlock#canSurvive(BlockState, LevelReader, BlockPos)}.
+   * Simplified version of {@link VariantFireBlock#canSurvive(BlockState, LevelReader, BlockPos)}.
    *
    * @param state block state.
    * @return whether this fire can burn on the given block.
@@ -147,7 +147,7 @@ public class CustomFireBlock extends BaseFireBlock implements FireTyped {
    *
    * @param level level.
    * @param pos position.
-   * @param age {@link CustomFireBlock#AGE} value.
+   * @param age {@link VariantFireBlock#AGE} value.
    * @return correct block state.
    */
   protected BlockState getStateWithAge(LevelReader level, BlockPos pos, int age) {

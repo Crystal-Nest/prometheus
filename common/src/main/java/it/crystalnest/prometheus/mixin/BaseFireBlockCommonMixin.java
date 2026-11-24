@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
-import it.crystalnest.prometheus.api.block.CustomFireBlock;
+import it.crystalnest.prometheus.api.block.VariantFireBlock;
 import it.crystalnest.prometheus.api.type.FireTypeChanger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -70,7 +70,7 @@ public abstract class BaseFireBlockCommonMixin implements FireTypeChanger {
    */
   @Unique
   private static boolean canSurvive(Block source, BlockState base) {
-    return source instanceof CustomFireBlock customFireBlock && customFireBlock.canSurvive(base);
+    return source instanceof VariantFireBlock variantFireBlock && variantFireBlock.canSurvive(base);
   }
 
   @Override

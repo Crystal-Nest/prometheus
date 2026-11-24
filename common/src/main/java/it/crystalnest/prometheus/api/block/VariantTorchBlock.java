@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 /**
  * Custom torch block.
  */
-public class CustomTorchBlock extends TorchBlock implements FireTyped {
+public class VariantTorchBlock extends TorchBlock implements FireTyped {
   /**
    * Fire type.
    */
@@ -34,7 +34,7 @@ public class CustomTorchBlock extends TorchBlock implements FireTyped {
    * @param type particle type.
    * @param properties block properties.
    */
-  public CustomTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, Properties properties) {
+  public VariantTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, Properties properties) {
     this(fireType, type, true, properties);
   }
 
@@ -44,7 +44,7 @@ public class CustomTorchBlock extends TorchBlock implements FireTyped {
    * @param addDefaultProperties whether to add default block properties.
    * @param properties block properties.
    */
-  public CustomTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, boolean addDefaultProperties, Properties properties) {
+  public VariantTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, boolean addDefaultProperties, Properties properties) {
     // noinspection DataFlowIssue
     super(null, (addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(FireManager.lightLevel(fireType)));
     this.fireType = fireType;

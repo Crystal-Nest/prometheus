@@ -5,8 +5,8 @@ import it.crystalnest.cobweb.api.registry.CobwebEntry;
 import it.crystalnest.cobweb.api.registry.CobwebRegistry;
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.QuadriFunction;
-import it.crystalnest.prometheus.api.block.CustomCampfireBlock;
-import it.crystalnest.prometheus.api.block.entity.CustomCampfireBlockEntity;
+import it.crystalnest.prometheus.api.block.VariantCampfireBlock;
+import it.crystalnest.prometheus.api.block.entity.VariantCampfireBlockEntity;
 import it.crystalnest.prometheus.api.type.FireTypeChanger;
 import it.crystalnest.prometheus.api.type.FireTyped;
 import net.minecraft.core.particles.ParticleTypes;
@@ -97,7 +97,7 @@ public final class FireManager {
    * Default {@link DynamicBlockEntityType} for custom campfires.
    */
   @ApiStatus.Internal
-  private static CobwebEntry<DynamicBlockEntityType<@NotNull CustomCampfireBlockEntity>> customCampfireEntityType;
+  private static CobwebEntry<DynamicBlockEntityType<@NotNull VariantCampfireBlockEntity>> variantCampfireEntityType;
 
   /**
    * Whether this class has already been loaded.
@@ -112,8 +112,8 @@ public final class FireManager {
    *
    * @return default {@link DynamicBlockEntityType} for custom campfires.
    */
-  public static CobwebEntry<DynamicBlockEntityType<@NotNull CustomCampfireBlockEntity>> getCustomCampfireEntityType() {
-    return customCampfireEntityType;
+  public static CobwebEntry<DynamicBlockEntityType<@NotNull VariantCampfireBlockEntity>> getVariantCampfireEntityType() {
+    return variantCampfireEntityType;
   }
 
   /**
@@ -128,9 +128,9 @@ public final class FireManager {
       throw new IllegalStateException("FireManager was already loaded");
     }
     LOADED = true;
-    customCampfireEntityType = CobwebRegistry.of(Registries.BLOCK_ENTITY_TYPE, Constants.MOD_ID).register(
+    variantCampfireEntityType = CobwebRegistry.of(Registries.BLOCK_ENTITY_TYPE, Constants.MOD_ID).register(
       "custom_campfire",
-      () -> DynamicBlockEntityType.of(CustomCampfireBlockEntity::new, state -> FireManager.getComponentList(Fire.Component.CAMPFIRE_BLOCK).stream().filter(CustomCampfireBlock.class::isInstance).toList().contains(state.getBlock()))
+      () -> DynamicBlockEntityType.of(VariantCampfireBlockEntity::new, state -> FireManager.getComponentList(Fire.Component.CAMPFIRE_BLOCK).stream().filter(VariantCampfireBlock.class::isInstance).toList().contains(state.getBlock()))
     );
     FireRegistrar.load();
   }

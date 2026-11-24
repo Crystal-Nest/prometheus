@@ -12,11 +12,11 @@ import it.crystalnest.cobweb.api.registry.CobwebRegistry;
 import it.crystalnest.cobweb.platform.model.Platform;
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.QuadriFunction;
-import it.crystalnest.prometheus.api.block.CustomCampfireBlock;
-import it.crystalnest.prometheus.api.block.CustomFireBlock;
-import it.crystalnest.prometheus.api.block.CustomLanternBlock;
-import it.crystalnest.prometheus.api.block.CustomTorchBlock;
-import it.crystalnest.prometheus.api.block.CustomWallTorchBlock;
+import it.crystalnest.prometheus.api.block.VariantCampfireBlock;
+import it.crystalnest.prometheus.api.block.VariantFireBlock;
+import it.crystalnest.prometheus.api.block.VariantLanternBlock;
+import it.crystalnest.prometheus.api.block.VariantTorchBlock;
+import it.crystalnest.prometheus.api.block.VariantWallTorchBlock;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -112,8 +112,8 @@ public final class FireRegistrar {
    * @param fireType fire type.
    * @return {@link CobwebEntry} for the source block.
    */
-  public static CobwebEntry<CustomFireBlock> registerFireSource(Identifier fireType) {
-    return registerFireSource(fireType, MapColor.FIRE, CustomFireBlock::new);
+  public static CobwebEntry<VariantFireBlock> registerFireSource(Identifier fireType) {
+    return registerFireSource(fireType, MapColor.FIRE, VariantFireBlock::new);
   }
 
   /**
@@ -123,11 +123,11 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param color light color.
-   * @param constructor {@link CustomFireBlock} constructor.
+   * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
    * @return {@link CobwebEntry} for the source block.
    */
-  public static <T extends CustomFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, MapColor color, TriFunction<Identifier, TagKey<Block>, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, MapColor color, TriFunction<Identifier, TagKey<Block>, BlockBehaviour.Properties, T> constructor) {
     return registerFireSource(fireType, TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(fireMod(fireType), fireType.getPath() + "_fire_base_blocks")), color, constructor);
   }
 
@@ -137,13 +137,13 @@ public final class FireRegistrar {
    * Use the {@link #registerFireSource(Identifier, String, TagKey, MapColor, TriFunction)} overload if you need to register more than one fire source block for your fire.
    *
    * @param fireType fire type.
-   * @param base {@link CustomFireBlock#base}.
+   * @param base {@link VariantFireBlock#base}.
    * @param color light color.
-   * @param constructor {@link CustomFireBlock} constructor.
+   * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
    * @return {@link CobwebEntry} for the source block.
    */
-  public static <T extends CustomFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, TagKey<Block> base, MapColor color, TriFunction<Identifier, TagKey<Block>, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, TagKey<Block> base, MapColor color, TriFunction<Identifier, TagKey<Block>, BlockBehaviour.Properties, T> constructor) {
     return registerFireSource(fireType, color, (type, properties) -> constructor.apply(type, base, properties));
   }
 
@@ -154,11 +154,11 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param color light color.
-   * @param constructor {@link CustomFireBlock} constructor.
+   * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
    * @return {@link CobwebEntry} for the source block.
    */
-  public static <T extends CustomFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, MapColor color, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, MapColor color, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
     return registerFireSource(fireType, FireManager.getComponentPath(fireType, Fire.Component.SOURCE_BLOCK), color, constructor);
   }
 
@@ -170,13 +170,13 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param blockId block ID.
-   * @param base {@link CustomFireBlock#base}.
+   * @param base {@link VariantFireBlock#base}.
    * @param color light color.
-   * @param constructor {@link CustomFireBlock} constructor.
+   * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
    * @return {@link CobwebEntry} for the source block.
    */
-  public static <T extends CustomFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, String blockId, TagKey<Block> base, MapColor color, TriFunction<Identifier, TagKey<Block>, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, String blockId, TagKey<Block> base, MapColor color, TriFunction<Identifier, TagKey<Block>, BlockBehaviour.Properties, T> constructor) {
     return registerFireSource(fireType, blockId, color, (type, properties) -> constructor.apply(type, base, properties));
   }
 
@@ -189,11 +189,11 @@ public final class FireRegistrar {
    * @param fireType fire type.
    * @param blockId block ID.
    * @param color light color.
-   * @param constructor {@link CustomFireBlock} constructor.
+   * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
    * @return {@link CobwebEntry} for the source block.
    */
-  public static <T extends CustomFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, String blockId, MapColor color, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantFireBlock> CobwebEntry<T> registerFireSource(Identifier fireType, String blockId, MapColor color, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
     CobwebEntry<T> source = CobwebRegistry.ofBlocks(fireMod(fireType)).registerBlock(blockId, properties -> constructor.apply(fireType, properties.mapColor(color)));
     Identifier sourceId = source.key().identifier();
     TAGS.onGenerate(Inputs.NONE, Outputs.of(Output.TAGS), (context, output) -> output.tags(Registries.BLOCK).add(BlockTags.FIRE.location(), TagEntry.element(sourceId))).cache(BlockTags.FIRE.location() + "/" + sourceId);
@@ -208,8 +208,8 @@ public final class FireRegistrar {
    * @param fireType fire type.
    * @return {@link CobwebEntry} for the campfire block.
    */
-  public static CobwebEntry<CustomCampfireBlock> registerCampfire(Identifier fireType) {
-    return registerCampfire(fireType, false, CustomCampfireBlock::new);
+  public static CobwebEntry<VariantCampfireBlock> registerCampfire(Identifier fireType) {
+    return registerCampfire(fireType, false, VariantCampfireBlock::new);
   }
 
   /**
@@ -219,11 +219,11 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param spawnParticles whether to spawn crackling particles.
-   * @param constructor {@link CustomCampfireBlock} constructor.
+   * @param constructor {@link VariantCampfireBlock} constructor.
    * @param <T> campfire block type.
    * @return {@link CobwebEntry} for the campfire block.
    */
-  public static <T extends CustomCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, boolean spawnParticles, TriFunction<Identifier, Boolean, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, boolean spawnParticles, TriFunction<Identifier, Boolean, BlockBehaviour.Properties, T> constructor) {
     return registerCampfire(fireType, (type, properties) -> constructor.apply(type, spawnParticles, properties));
   }
 
@@ -233,11 +233,11 @@ public final class FireRegistrar {
    * Use the {@link #registerCampfire(Identifier, String, BiFunction)} overload if you need to register more than one campfire for your fire.
    *
    * @param fireType fire type.
-   * @param constructor {@link CustomCampfireBlock} constructor.
+   * @param constructor {@link VariantCampfireBlock} constructor.
    * @param <T> campfire block type.
    * @return {@link CobwebEntry} for the campfire block.
    */
-  public static <T extends CustomCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
     return registerCampfire(fireType, FireManager.getComponentPath(fireType, Fire.Component.CAMPFIRE_BLOCK), constructor);
   }
 
@@ -250,11 +250,11 @@ public final class FireRegistrar {
    * @param fireType fire type.
    * @param blockId block ID.
    * @param spawnParticles whether to spawn crackling particles.
-   * @param constructor {@link CustomCampfireBlock} constructor.
+   * @param constructor {@link VariantCampfireBlock} constructor.
    * @param <T> campfire block type.
    * @return {@link CobwebEntry} for the campfire block.
    */
-  public static <T extends CustomCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, String blockId, boolean spawnParticles, TriFunction<Identifier, Boolean, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, String blockId, boolean spawnParticles, TriFunction<Identifier, Boolean, BlockBehaviour.Properties, T> constructor) {
     return registerCampfire(fireType, blockId, (type, properties) -> constructor.apply(type, spawnParticles, properties));
   }
 
@@ -266,11 +266,11 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param blockId block ID.
-   * @param constructor {@link CustomCampfireBlock} constructor.
+   * @param constructor {@link VariantCampfireBlock} constructor.
    * @param <T> campfire block type.
    * @return {@link CobwebEntry} for the campfire block.
    */
-  public static <T extends CustomCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, String blockId, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantCampfireBlock> CobwebEntry<T> registerCampfire(Identifier fireType, String blockId, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
     CobwebEntry<T> campfire = CobwebRegistry.ofBlocks(fireMod(fireType)).registerBlock(blockId, properties -> constructor.apply(fireType, properties));
     Identifier campfireId = campfire.key().identifier();
     TAGS.onGenerate(Inputs.NONE, Outputs.of(Output.TAGS), (context, output) -> output.tags(Registries.BLOCK).add(BlockTags.CAMPFIRES.location(), TagEntry.element(campfireId))).cache(BlockTags.CAMPFIRES.location() + "/" + campfireId);
@@ -400,8 +400,8 @@ public final class FireRegistrar {
    * @param fireType fire type.
    * @return pair of {@link CobwebEntry}s for the torch and wall torch blocks.
    */
-  public static Pair<CobwebEntry<CustomTorchBlock>, CobwebEntry<CustomWallTorchBlock>> registerTorch(Identifier fireType) {
-    return registerTorch(fireType, CustomTorchBlock::new, CustomWallTorchBlock::new);
+  public static Pair<CobwebEntry<VariantTorchBlock>, CobwebEntry<VariantWallTorchBlock>> registerTorch(Identifier fireType) {
+    return registerTorch(fireType, VariantTorchBlock::new, VariantWallTorchBlock::new);
   }
 
   /**
@@ -412,13 +412,13 @@ public final class FireRegistrar {
    * Use the {@link #registerTorch(Identifier, String, String, String, TriFunction, QuadriFunction)} overload if you need to register more than one torch for your fire.
    *
    * @param fireType fire type.
-   * @param torchSupplier {@link CustomTorchBlock} constructor.
-   * @param wallTorchSupplier {@link CustomWallTorchBlock} constructor.
+   * @param torchSupplier {@link VariantTorchBlock} constructor.
+   * @param wallTorchSupplier {@link VariantWallTorchBlock} constructor.
    * @param <T> torch block type.
    * @param <W> wall torch block type.
    * @return pair of {@link CobwebEntry}s for torch and wall torch blocks.
    */
-  public static <T extends CustomTorchBlock, W extends CustomWallTorchBlock> Pair<CobwebEntry<T>, CobwebEntry<W>> registerTorch(
+  public static <T extends VariantTorchBlock, W extends VariantWallTorchBlock> Pair<CobwebEntry<T>, CobwebEntry<W>> registerTorch(
     Identifier fireType,
     TriFunction<Identifier, Supplier<SimpleParticleType>, BlockBehaviour.Properties, T> torchSupplier,
     TriFunction<Identifier, Supplier<SimpleParticleType>, BlockBehaviour.Properties, W> wallTorchSupplier
@@ -445,13 +445,13 @@ public final class FireRegistrar {
    * @param torchId torch block ID.
    * @param wallTorchId wall torch block ID.
    * @param particleId particle ID of the corresponding flame particle.
-   * @param torchSupplier {@link CustomTorchBlock} constructor.
-   * @param wallTorchSupplier {@link CustomWallTorchBlock} constructor.
+   * @param torchSupplier {@link VariantTorchBlock} constructor.
+   * @param wallTorchSupplier {@link VariantWallTorchBlock} constructor.
    * @param <T> torch block type.
    * @param <W> wall torch block type.
    * @return pair of {@link CobwebEntry}s for torch and wall torch blocks.
    */
-  public static <T extends CustomTorchBlock, W extends CustomWallTorchBlock> Pair<CobwebEntry<T>, CobwebEntry<W>> registerTorch(
+  public static <T extends VariantTorchBlock, W extends VariantWallTorchBlock> Pair<CobwebEntry<T>, CobwebEntry<W>> registerTorch(
     Identifier fireType,
     String torchId,
     String wallTorchId,
@@ -548,8 +548,8 @@ public final class FireRegistrar {
    * @param fireType fire type.
    * @return {@link CobwebEntry} for the lantern block.
    */
-  public static CobwebEntry<CustomLanternBlock> registerLantern(Identifier fireType) {
-    return registerLantern(fireType, CustomLanternBlock::new);
+  public static CobwebEntry<VariantLanternBlock> registerLantern(Identifier fireType) {
+    return registerLantern(fireType, VariantLanternBlock::new);
   }
 
   /**
@@ -558,11 +558,11 @@ public final class FireRegistrar {
    * Use the {@link #registerLantern(Identifier, String, BiFunction)} overload if you need to register more than one lantern for your fire.
    *
    * @param fireType fire type.
-   * @param constructor {@link CustomLanternBlock} constructor.
+   * @param constructor {@link VariantLanternBlock} constructor.
    * @param <T> lantern block type.
    * @return {@link CobwebEntry} for the lantern block.
    */
-  public static <T extends CustomLanternBlock> CobwebEntry<T> registerLantern(Identifier fireType, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantLanternBlock> CobwebEntry<T> registerLantern(Identifier fireType, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
     return registerLantern(fireType, FireManager.getComponentPath(fireType, Fire.Component.LANTERN_BLOCK), constructor);
   }
 
@@ -574,11 +574,11 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param blockId block ID.
-   * @param constructor {@link CustomLanternBlock} constructor.
+   * @param constructor {@link VariantLanternBlock} constructor.
    * @param <T> lantern block type.
    * @return {@link CobwebEntry} for the lantern block.
    */
-  public static <T extends CustomLanternBlock> CobwebEntry<T> registerLantern(Identifier fireType, String blockId, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
+  public static <T extends VariantLanternBlock> CobwebEntry<T> registerLantern(Identifier fireType, String blockId, BiFunction<Identifier, BlockBehaviour.Properties, T> constructor) {
     return CobwebRegistry.ofBlocks(fireMod(fireType)).registerBlock(blockId, properties -> constructor.apply(fireType, properties));
   }
 

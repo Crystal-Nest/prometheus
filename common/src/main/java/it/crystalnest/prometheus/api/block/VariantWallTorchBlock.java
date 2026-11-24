@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 /**
  * Custom wall torch block.
  */
-public class CustomWallTorchBlock extends WallTorchBlock implements FireTyped {
+public class VariantWallTorchBlock extends WallTorchBlock implements FireTyped {
   /**
    * Fire type.
    */
@@ -36,7 +36,7 @@ public class CustomWallTorchBlock extends WallTorchBlock implements FireTyped {
    * @param type particle type.
    * @param properties block properties.
    */
-  public CustomWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, Properties properties) {
+  public VariantWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, Properties properties) {
     this(fireType, type, true, properties);
   }
 
@@ -46,7 +46,7 @@ public class CustomWallTorchBlock extends WallTorchBlock implements FireTyped {
    * @param addDefaultProperties whether to add default block properties.
    * @param properties block properties.
    */
-  public CustomWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, boolean addDefaultProperties, Properties properties) {
+  public VariantWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, boolean addDefaultProperties, Properties properties) {
     // noinspection DataFlowIssue
     super(
       null,
@@ -65,7 +65,7 @@ public class CustomWallTorchBlock extends WallTorchBlock implements FireTyped {
    * @param addDefaultProperties whether to add default block properties.
    * @param properties block properties.
    */
-  public CustomWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, String torchId, boolean addDefaultProperties, Properties properties) {
+  public VariantWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, String torchId, boolean addDefaultProperties, Properties properties) {
     // noinspection DataFlowIssue
     super(
       null,

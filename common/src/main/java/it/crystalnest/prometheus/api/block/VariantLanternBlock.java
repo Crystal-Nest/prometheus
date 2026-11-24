@@ -11,7 +11,7 @@ import net.minecraft.world.level.material.PushReaction;
 /**
  * Custom lantern block.
  */
-public class CustomLanternBlock extends LanternBlock implements FireTyped {
+public class VariantLanternBlock extends LanternBlock implements FireTyped {
   /**
    * Fire type.
    */
@@ -21,7 +21,7 @@ public class CustomLanternBlock extends LanternBlock implements FireTyped {
    * @param fireType fire type.
    * @param properties block properties.
    */
-  public CustomLanternBlock(Identifier fireType, Properties properties) {
+  public VariantLanternBlock(Identifier fireType, Properties properties) {
     this(fireType, true, properties);
   }
 
@@ -30,7 +30,7 @@ public class CustomLanternBlock extends LanternBlock implements FireTyped {
    * @param addDefaultProperties whether to add default block properties.
    * @param properties block properties.
    */
-  public CustomLanternBlock(Identifier fireType, boolean addDefaultProperties, Properties properties) {
+  public VariantLanternBlock(Identifier fireType, boolean addDefaultProperties, Properties properties) {
     super((addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(FireManager.lightLevel(fireType)));
     this.fireType = fireType;
   }
