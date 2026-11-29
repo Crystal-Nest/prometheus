@@ -5,10 +5,14 @@ import it.crystalnest.cobweb.api.registry.CobwebEntry;
 import it.crystalnest.cobweb.api.registry.CobwebRegistry;
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.QuadriFunction;
+import it.crystalnest.prometheus.api.block.FireSourceSettings;
 import it.crystalnest.prometheus.api.block.VariantCampfireBlock;
+import it.crystalnest.prometheus.api.block.VariantFireBlock;
 import it.crystalnest.prometheus.api.block.entity.VariantCampfireBlockEntity;
 import it.crystalnest.prometheus.api.type.FireTypeChanger;
 import it.crystalnest.prometheus.api.type.FireTyped;
+import it.crystalnest.prometheus.mixin.FireBlockAccessor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -18,8 +22,12 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.commons.lang3.function.TriFunction;
@@ -33,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -48,7 +57,7 @@ public final class FireManager {
   /**
    * Fire type of Vanilla Fire.
    */
-  public static final Identifier DEFAULT_FIRE_TYPE = Identifier.withDefaultNamespace("");
+  public static final Identifier DEFAULT_FIRE_TYPE = Identifier.withDefaultNamespace("fire");
 
   /**
    * Fire type of Soul Fire.
@@ -69,7 +78,7 @@ public final class FireManager {
     Fire.Builder.DEFAULT_LIGHT,
     Fire.Builder.DEFAULT_DAMAGE,
     Fire.Builder.DEFAULT_INVERT_HEAL_AND_HARM,
-    true,
+    Fire.Lifetime.FINITE_RAIN_SENSITIVE,
     Fire.Builder.DEFAULT_ON_CAMPFIRE_GETTER,
     Fire.Builder.DEFAULT_IN_FIRE_GETTER,
     Fire.Builder.DEFAULT_ON_FIRE_GETTER,
@@ -92,6 +101,11 @@ public final class FireManager {
    * {@link ConcurrentHashMap} of all registered {@link Fire Fires}.
    */
   private static final ConcurrentHashMap<Identifier, Fire> FIRES = new ConcurrentHashMap<>();
+
+  /**
+   * Additional result types allowed for each registered source block ID.
+   */
+  private static final Map<Identifier, Set<Identifier>> crossTypeResults = new ConcurrentHashMap<>();
 
   /**
    * Default {@link DynamicBlockEntityType} for custom campfires.
@@ -128,6 +142,7 @@ public final class FireManager {
       throw new IllegalStateException("FireManager was already loaded");
     }
     LOADED = true;
+    registerFire(DEFAULT_FIRE);
     variantCampfireEntityType = CobwebRegistry.of(Registries.BLOCK_ENTITY_TYPE, Constants.MOD_ID).register(
       "custom_campfire",
       () -> DynamicBlockEntityType.of(VariantCampfireBlockEntity::new, state -> FireManager.getComponentList(Fire.Component.CAMPFIRE_BLOCK).stream().filter(VariantCampfireBlock.class::isInstance).toList().contains(state.getBlock()))
@@ -192,7 +207,7 @@ public final class FireManager {
    */
   private static @NotNull Consumer<Optional<Block>> setTypeOrWarn(Identifier fireType) {
     return value -> value.ifPresent(block -> {
-      if (block instanceof FireTypeChanger fireTypeChanger) {
+      if (block instanceof FireTypeChanger fireTypeChanger && (block != Blocks.FIRE || DEFAULT_FIRE_TYPE.equals(fireType))) {
         fireTypeChanger.setFireType(fireType);
       } else {
         Constants.LOGGER.warn("Could not set Fire Type [{}] for block [{}]\nThings might not work as expected!\nYou can ignore this warning if this was intended", fireType, block);
@@ -234,7 +249,10 @@ public final class FireManager {
   @Nullable
   @ApiStatus.Internal
   public static synchronized Fire unregisterFire(Identifier fireType) {
-    return FIRES.remove(fireType);
+    if (!DEFAULT_FIRE_TYPE.equals(fireType)) {
+      return FIRES.remove(fireType);
+    }
+    return null;
   }
 
   /**
@@ -258,6 +276,168 @@ public final class FireManager {
    */
   public static Fire getFire(@Nullable Identifier fireType) {
     return FIRES.getOrDefault(ensure(fireType), DEFAULT_FIRE);
+  }
+
+  /**
+   * Finds a fresh placement state for a registered fire type.
+   *
+   * @param fireType requested type.
+   * @param level level containing the target.
+   * @param pos prospective flame position.
+   * @return an eligible source state, or an empty result if the type or a viable source is unavailable.
+   */
+  public static Optional<BlockState> findFirePlacement(Identifier fireType, LevelReader level, BlockPos pos) {
+    if (isRegisteredType(fireType) && level.isEmptyBlock(pos) && level.getFluidState(pos).isEmpty()) {
+      return Optional.ofNullable(findResult(getFire(fireType), level, pos, 0, false));
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Adds an allowed spread result for a source block.
+   *
+   * @param source registered source block ID.
+   * @param result allowed result fire type.
+   */
+  static void allowCrossTypeSpread(Identifier source, Identifier result) {
+    crossTypeResults.computeIfAbsent(source, key -> ConcurrentHashMap.newKeySet()).add(result);
+  }
+
+  /**
+   * Finds a valid variant chosen by its base tag during fresh, untyped ignition.
+   *
+   * @param level target level.
+   * @param pos prospective flame position.
+   * @return an eligible variant state, or {@code null} to use vanilla ignition.
+   */
+  @Nullable
+  @ApiStatus.Internal
+  public static BlockState findBaseMatch(LevelReader level, BlockPos pos) {
+    if (level.getFluidState(pos).isEmpty()) {
+      for (Fire fire : getFires()) {
+        for (Identifier id : sourceIds(fire)) {
+          if (BuiltInRegistries.BLOCK.getValue(id) instanceof VariantFireBlock variant && variant.matchesBase(level, pos)) {
+            BlockState state = placementState(variant, level, pos, 0);
+            if (state != null) {
+              return state;
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Chooses one eligible fire for a native propagation attempt.
+   *
+   * @param source block initiating the attempt.
+   * @param level target level.
+   * @param pos prospective flame position.
+   * @param age age computed by the native spread tick.
+   * @param nearRain whether the native path checks rain at neighboring positions.
+   * @return the eligible result, or {@code null} when no flame should appear.
+   */
+  @Nullable
+  @ApiStatus.Internal
+  public static BlockState findSpread(FireBlock source, Level level, BlockPos pos, int age, boolean nearRain) {
+    if (level.getFluidState(pos).isEmpty()) {
+      VariantFireBlock variant = source instanceof VariantFireBlock block ? block : null;
+      Identifier sourceType = variant == null ? DEFAULT_FIRE_TYPE : variant.getFireType();
+      FireSourceSettings settings = variant == null ? null : variant.settings();
+      boolean raining = level.isRainingAt(pos) || nearRain && (level.isRainingAt(pos.north()) || level.isRainingAt(pos.south()) || level.isRainingAt(pos.east()) || level.isRainingAt(pos.west()));
+      Set<Identifier> additional = crossTypeResults.getOrDefault(BuiltInRegistries.BLOCK.getKey(source), Set.of());
+      if (settings == null ? !additional.isEmpty() : settings.crossTypeSpread()) {
+        for (Fire fire : getFires()) {
+          Identifier result = fire.getFireType();
+          if (!sourceType.equals(result) && (additional.contains(result) || settings != null && (settings.allowedResultTypes().isEmpty() || settings.allowedResultTypes().contains(result)))) {
+            BlockState state = findResult(fire, level, pos, age, raining);
+            if (state != null) {
+              return state;
+            }
+          }
+        }
+      }
+      Fire fire = getFire(sourceType);
+      BlockState ownSource = eligibleState(source, fire, level, pos, age, raining);
+      return ownSource == null && isRegisteredType(sourceType) ? findResult(fire, level, pos, age, raining) : ownSource;
+    }
+    return null;
+  }
+
+  /**
+   * Finds an eligible source block associated with the given fire.
+   *
+   * @param fire candidate fire.
+   * @param level target level.
+   * @param pos prospective flame position.
+   * @param age age assigned to the prospective state.
+   * @param raining whether the prospective state must tolerate rain.
+   * @return the eligible state, or {@code null}.
+   */
+  @Nullable
+  private static BlockState findResult(Fire fire, LevelReader level, BlockPos pos, int age, boolean raining) {
+    for (Identifier id : sourceIds(fire)) {
+      BlockState state = eligibleState(BuiltInRegistries.BLOCK.getValue(id), fire, level, pos, age, raining);
+      if (state != null) {
+        return state;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Checks whether the candidate can survive at the destination and tolerate its weather.
+   *
+   * @param block candidate source block.
+   * @param fire candidate fire definition.
+   * @param level target level.
+   * @param pos prospective flame position.
+   * @param age age assigned to the prospective state.
+   * @param raining whether the prospective state must tolerate rain.
+   * @return the eligible state, or {@code null}.
+   */
+  @Nullable
+  private static BlockState eligibleState(Block block, Fire fire, LevelReader level, BlockPos pos, int age, boolean raining) {
+    Identifier type = fire.getFireType();
+    VariantFireBlock variant = block instanceof VariantFireBlock source ? source : null;
+    if ((block != Blocks.FIRE || DEFAULT_FIRE_TYPE.equals(type))
+      && (variant == null || variant.getFireType().equals(type))
+      && (!raining || fire.lifetime() != Fire.Lifetime.FINITE_RAIN_SENSITIVE)) {
+      return placementState(block, level, pos, age);
+    }
+    return null;
+  }
+
+  /**
+   * Creates the state of a particular source without generic fire selection.
+   *
+   * @param block candidate source block.
+   * @param level target level.
+   * @param pos prospective flame position.
+   * @param age age assigned to the prospective state.
+   * @return its state, or {@code null} if the block is not a viable fire source.
+   */
+  @Nullable
+  private static BlockState placementState(Block block, LevelReader level, BlockPos pos, int age) {
+    if (block instanceof BaseFireBlock) {
+      BlockState state = block instanceof FireBlock ? ((FireBlockAccessor) block).invokeGetStateForPlacement(level, pos) : block.defaultBlockState();
+      if (state.canSurvive(level, pos)) {
+        return state.hasProperty(FireBlock.AGE) ? state.setValue(FireBlock.AGE, age) : state;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Returns the source IDs of a fire in component order.
+   *
+   * @param fire fire definition.
+   * @return immutable source IDs, possibly empty.
+   */
+  private static List<Identifier> sourceIds(Fire fire) {
+    var ids = fire.getComponentList(Fire.Component.SOURCE_BLOCK);
+    return ids == null ? List.of() : ids;
   }
 
   /**

@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -44,6 +45,7 @@ public final class Fire {
       buffer.writeIdentifier(fire.getFireType());
       buffer.writeFloat(fire.getDamage());
       buffer.writeBoolean(fire.invertHealAndHarm());
+      buffer.writeEnum(fire.lifetime());
       @Nullable Identifier source = fire.getComponent(Component.SOURCE_BLOCK);
       buffer.writeBoolean(source != null);
       if (source != null) {
@@ -62,6 +64,7 @@ public final class Fire {
       Builder builder = FireManager.fireBuilder(buffer.readIdentifier())
         .setDamage(buffer.readFloat())
         .setInvertHealAndHarm(buffer.readBoolean())
+        .setLifetime(buffer.readEnum(Lifetime.class))
         .removeComponents(Component.CAMPFIRE_ITEM, Component.LANTERN_BLOCK, Component.LANTERN_ITEM, Component.TORCH_BLOCK, Component.TORCH_ITEM, Component.WALL_TORCH_BLOCK, Component.FLAME_PARTICLE);
       if (buffer.readBoolean()) {
         builder.setComponent(Component.SOURCE_BLOCK, buffer.readIdentifier());
@@ -99,9 +102,9 @@ public final class Fire {
   private final boolean invertHealAndHarm;
 
   /**
-   * Whether rain can douse this Fire.
+   * Rain and dry burnout behavior shared by this fire type's variant sources.
    */
-  private final boolean canRainDouse;
+  private final Lifetime lifetime;
 
   /**
    * {@link DamageSource} getter for when the entity takes damage from a campfire.
@@ -134,7 +137,7 @@ public final class Fire {
    * @param light {@link #light}.
    * @param damage {@link #damage}.
    * @param invertHealAndHarm {@link #invertHealAndHarm}.
-   * @param canRainDouse {@link #canRainDouse}.
+   * @param lifetime {@link #lifetime}.
    * @param inFireGetter {@link #inFireGetter}.
    * @param onFireGetter {@link #onFireGetter}.
    * @param behavior {@link #behavior}.
@@ -145,7 +148,7 @@ public final class Fire {
     int light,
     float damage,
     boolean invertHealAndHarm,
-    boolean canRainDouse,
+    Lifetime lifetime,
     Function<Entity, DamageSource> onCampfireGetter,
     Function<Entity, DamageSource> inFireGetter,
     Function<Entity, DamageSource> onFireGetter,
@@ -156,7 +159,7 @@ public final class Fire {
     this.light = light;
     this.damage = damage;
     this.invertHealAndHarm = invertHealAndHarm;
-    this.canRainDouse = canRainDouse;
+    this.lifetime = lifetime;
     this.onCampfireGetter = onCampfireGetter;
     this.inFireGetter = inFireGetter;
     this.onFireGetter = onFireGetter;
@@ -201,12 +204,12 @@ public final class Fire {
   }
 
   /**
-   * Returns this {@link #canRainDouse}.
+   * Returns the fire type's rain and dry burnout behavior.
    *
-   * @return this {@link #canRainDouse}.
+   * @return this {@link #lifetime}.
    */
-  public boolean canRainDouse() {
-    return canRainDouse;
+  public Lifetime lifetime() {
+    return lifetime;
   }
 
   /**
@@ -276,7 +279,25 @@ public final class Fire {
 
   @Override
   public String toString() {
-    return "Fire{" + "fireType=" + fireType + ", light=" + light + ", damage=" + damage + ", invertHealAndHarm=" + invertHealAndHarm + ", canRainDouse=" + canRainDouse + ", components=" + components + "}";
+    return "Fire{" + "fireType=" + fireType + ", light=" + light + ", damage=" + damage + ", invertHealAndHarm=" + invertHealAndHarm + ", lifetime=" + lifetime + ", components=" + components + "}";
+  }
+
+  /**
+   * Controls a fire type's resistance to rain and dry burnout.
+   */
+  public enum Lifetime {
+    /**
+     * Allows rain dousing and dry burnout.
+     */
+    FINITE_RAIN_SENSITIVE,
+    /**
+     * Resists rain and allows dry burnout.
+     */
+    FINITE_WATERPROOF,
+    /**
+     * Resists rain and skips dry burnout while the flame has support.
+     */
+    INDEFINITE
   }
 
   /**
@@ -484,9 +505,9 @@ public final class Fire {
     public static final boolean DEFAULT_INVERT_HEAL_AND_HARM = false;
 
     /**
-     * Default value for {@link #canRainDouse}.
+     * Default value for {@link #lifetime}.
      */
-    public static final boolean DEFAULT_CAN_RAIN_DOUSE = false;
+    public static final Lifetime DEFAULT_LIFETIME = Lifetime.INDEFINITE;
 
     /**
      * Default value for {@link #onCampfireGetter}.
@@ -539,10 +560,10 @@ public final class Fire {
     private boolean invertHealAndHarm;
 
     /**
-     * {@link Fire} instance {@link Fire#canRainDouse canRainDouse}.<br>
-     * Optional, defaults to {@link #DEFAULT_CAN_RAIN_DOUSE}.
+     * {@link Fire} instance {@link Fire#lifetime lifetime}.<br>
+     * Optional, defaults to {@link #DEFAULT_LIFETIME}.
      */
-    private boolean canRainDouse;
+    private Lifetime lifetime;
 
     /**
      * {@link Fire} instance {@link Fire#onCampfireGetter campfireGetter}.<br>
@@ -645,13 +666,14 @@ public final class Fire {
     }
 
     /**
-     * Sets the {@link #canRainDouse}.
+     * Sets the {@link #lifetime} shared by the fire type's sources.
      *
-     * @param canRainDouse {@link #canRainDouse}.
+     * @param lifetime rain and dry burnout behavior.
      * @return this Builder to either set other properties or {@link #build()}.
+     * @throws NullPointerException if {@code lifetime} is {@code null}.
      */
-    public Builder setCanRainDouse(boolean canRainDouse) {
-      this.canRainDouse = canRainDouse;
+    public Builder setLifetime(Lifetime lifetime) {
+      this.lifetime = lifetime;
       return this;
     }
 
@@ -837,7 +859,7 @@ public final class Fire {
       light = DEFAULT_LIGHT;
       damage = DEFAULT_DAMAGE;
       invertHealAndHarm = DEFAULT_INVERT_HEAL_AND_HARM;
-      canRainDouse = DEFAULT_CAN_RAIN_DOUSE;
+      lifetime = DEFAULT_LIFETIME;
       onCampfireGetter = DEFAULT_ON_CAMPFIRE_GETTER;
       inFireGetter = DEFAULT_IN_FIRE_GETTER;
       onFireGetter = DEFAULT_ON_FIRE_GETTER;
@@ -854,7 +876,7 @@ public final class Fire {
      */
     public Fire build() throws IllegalStateException {
       if (FireManager.isValidFireId(fireId) && FireManager.isValidModId(modId)) {
-        return new Fire(FireManager.sanitize(modId, fireId), light, damage, invertHealAndHarm, canRainDouse, onCampfireGetter, inFireGetter, onFireGetter, behavior, components);
+        return new Fire(FireManager.sanitize(modId, fireId), light, damage, invertHealAndHarm, lifetime, onCampfireGetter, inFireGetter, onFireGetter, behavior, components);
       }
       throw new IllegalStateException("Attempted to build a Fire with a non-valid fireId [" + fireId + "] or modId [" + modId + "].");
     }

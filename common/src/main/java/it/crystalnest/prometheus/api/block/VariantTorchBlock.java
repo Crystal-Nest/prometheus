@@ -41,12 +41,12 @@ public class VariantTorchBlock extends TorchBlock implements FireTyped {
   /**
    * @param fireType fire type.
    * @param type particle type.
-   * @param addDefaultProperties whether to add default block properties.
+   * @param addDefaultProperties whether to add default block properties, including the fire type's light.
    * @param properties block properties.
    */
   public VariantTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, boolean addDefaultProperties, Properties properties) {
     // noinspection DataFlowIssue
-    super(null, (addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(FireManager.lightLevel(fireType)));
+    super(null, addDefaultProperties ? addDefaultProperties(fireType, properties) : properties);
     this.fireType = fireType;
     this.type = type;
   }
@@ -54,11 +54,12 @@ public class VariantTorchBlock extends TorchBlock implements FireTyped {
   /**
    * Adds the default properties.
    *
+   * @param fireType fire type supplying the default light.
    * @param properties initial properties.
    * @return combination of initial and default properties.
    */
-  private static Properties addDefaultProperties(Properties properties) {
-    return properties.noCollision().instabreak().sound(SoundType.WOOD).pushReaction(PushReaction.POPPED);
+  private static Properties addDefaultProperties(Identifier fireType, Properties properties) {
+    return properties.noCollision().instabreak().sound(SoundType.WOOD).pushReaction(PushReaction.POPPED).lightLevel(FireManager.lightLevel(fireType));
   }
 
   @Override

@@ -34,9 +34,9 @@ public final class FireClient {
     this.fireType = fireType;
     String modId = fireType.getNamespace();
     String fireId = fireType.getPath();
-    String joiner = FireManager.DEFAULT_FIRE_TYPE.equals(fireType) ? "" : "_";
-    this.spriteId0 = new SpriteId(TextureAtlas.LOCATION_BLOCKS, Identifier.fromNamespaceAndPath(modId, "block/" + fireId + joiner + "fire_0"));
-    this.spriteId1 = new SpriteId(TextureAtlas.LOCATION_BLOCKS, Identifier.fromNamespaceAndPath(modId, "block/" + fireId + joiner + "fire_1"));
+    String spritePrefix = FireManager.DEFAULT_FIRE_TYPE.equals(fireType) ? "fire" : fireId + "_fire";
+    this.spriteId0 = new SpriteId(TextureAtlas.LOCATION_BLOCKS, Identifier.fromNamespaceAndPath(modId, "block/" + spritePrefix + "_0"));
+    this.spriteId1 = new SpriteId(TextureAtlas.LOCATION_BLOCKS, Identifier.fromNamespaceAndPath(modId, "block/" + spritePrefix + "_1"));
   }
 
   /**

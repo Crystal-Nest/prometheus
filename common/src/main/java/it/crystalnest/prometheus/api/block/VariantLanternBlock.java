@@ -27,22 +27,24 @@ public class VariantLanternBlock extends LanternBlock implements FireTyped {
 
   /**
    * @param fireType fire type.
-   * @param addDefaultProperties whether to add default block properties.
+   * @param addDefaultProperties whether to add default block properties, including the fire type's light.
    * @param properties block properties.
    */
   public VariantLanternBlock(Identifier fireType, boolean addDefaultProperties, Properties properties) {
-    super((addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(FireManager.lightLevel(fireType)));
+    super(addDefaultProperties ? addDefaultProperties(fireType, properties) : properties);
     this.fireType = fireType;
   }
 
   /**
    * Adds the default properties.
    *
+   * @param fireType fire type supplying the default light.
    * @param properties initial properties.
    * @return combination of initial and default properties.
    */
-  private static Properties addDefaultProperties(Properties properties) {
-    return properties.mapColor(MapColor.METAL).forceSolidOn().requiresCorrectToolForDrops().strength(3.5F).sound(SoundType.LANTERN).noOcclusion().pushReaction(PushReaction.POPPED);
+  private static Properties addDefaultProperties(Identifier fireType, Properties properties) {
+    return properties.mapColor(MapColor.METAL).forceSolidOn().requiresCorrectToolForDrops().strength(3.5F).sound(SoundType.LANTERN).noOcclusion().pushReaction(PushReaction.POPPED)
+      .lightLevel(FireManager.lightLevel(fireType));
   }
 
   @Override

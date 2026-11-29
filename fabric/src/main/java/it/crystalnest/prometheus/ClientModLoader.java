@@ -12,7 +12,10 @@ import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.minecraft.client.particle.FlameParticle;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.blockentity.CampfireRenderer;
+import net.minecraft.core.particles.ParticleTypes;
 import org.jetbrains.annotations.ApiStatus;
+
+import java.util.List;
 
 /**
  * Soul fire'd mod client loader.
@@ -23,7 +26,12 @@ public final class ClientModLoader implements ClientModInitializer {
   public void onInitializeClient() {
     FireClientManager.registerFires(FireManager.getFires());
     BlockEntityRenderers.register(FireManager.getVariantCampfireEntityType().get(), CampfireRenderer::new);
-    FireManager.getComponentListList(Fire.Component.FLAME_PARTICLE).forEach(flames -> flames.forEach(flame -> ParticleProviderRegistry.getInstance().register(flame, FlameParticle.Provider::new)));
+    FireManager.getComponentListList(Fire.Component.FLAME_PARTICLE)
+      .stream()
+      .flatMap(List::stream)
+      .filter(flame -> flame != null && flame != ParticleTypes.FLAME)
+      .distinct()
+      .forEach(flame -> ParticleProviderRegistry.getInstance().register(flame, FlameParticle.Provider::new));
     ClientPlayNetworking.registerGlobalReceiver(RegisterFirePacket.TYPE, (packet, context) -> FirePacketHandler.handle(packet));
     ClientPlayNetworking.registerGlobalReceiver(UnregisterFirePacket.TYPE, (packet, context) -> FirePacketHandler.handle(packet));
   }

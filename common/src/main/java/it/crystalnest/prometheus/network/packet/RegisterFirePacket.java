@@ -17,7 +17,7 @@ public record RegisterFirePacket(Fire fire) implements CustomPacketPayload {
   /**
    * Packet type.
    */
-  public static final Type<@NotNull RegisterFirePacket> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "register_fire"));
+  public static final Type<@NotNull RegisterFirePacket> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "register_fire_v2"));
 
   public static final StreamCodec<FriendlyByteBuf, RegisterFirePacket> CODEC = StreamCodec.composite(
     Fire.STREAM_CODEC,

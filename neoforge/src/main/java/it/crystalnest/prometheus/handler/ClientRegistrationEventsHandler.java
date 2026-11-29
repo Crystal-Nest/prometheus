@@ -6,23 +6,22 @@ import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.api.client.FireClientManager;
 import net.minecraft.client.particle.FlameParticle;
 import net.minecraft.client.renderer.blockentity.CampfireRenderer;
-import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.core.particles.ParticleTypes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
-import java.util.Objects;
+import java.util.List;
 
 /**
- * Handles the registry events.
+ * Handles the client registry events.
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = Constants.MOD_ID)
-public final class FMLSetupEventsHandler {
-  private FMLSetupEventsHandler() {}
+public final class ClientRegistrationEventsHandler {
+  private ClientRegistrationEventsHandler() {}
 
   /**
    * Handles the {@link FMLClientSetupEvent} event.
@@ -30,18 +29,8 @@ public final class FMLSetupEventsHandler {
    * @param event {@link FMLClientSetupEvent}.
    */
   @SubscribeEvent
-  public static void handle(FMLClientSetupEvent event) {
+  public static void registerFires(FMLClientSetupEvent event) {
     FireClientManager.registerFires(FireManager.getFires());
-  }
-
-  /**
-   * Handles the {@link FMLCommonSetupEvent} event.
-   *
-   * @param event {@link FMLCommonSetupEvent}.
-   */
-  @SubscribeEvent
-  public static void handle(FMLCommonSetupEvent event) {
-    FireManager.getComponentListList(Fire.Component.FIRE_CHARGE_ITEM).forEach(charges -> charges.stream().filter(Objects::nonNull).forEach(DispenserBlock::registerProjectileBehavior));
   }
 
   /**
@@ -51,7 +40,12 @@ public final class FMLSetupEventsHandler {
    */
   @SubscribeEvent
   public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
-    FireManager.getComponentListList(Fire.Component.FLAME_PARTICLE).forEach(flames -> flames.forEach(flame -> event.registerSpriteSet(flame, FlameParticle.Provider::new)));
+    FireManager.getComponentListList(Fire.Component.FLAME_PARTICLE)
+      .stream()
+      .flatMap(List::stream)
+      .filter(flame -> flame != null && flame != ParticleTypes.FLAME)
+      .distinct()
+      .forEach(flame -> event.registerSpriteSet(flame, FlameParticle.Provider::new));
   }
 
   /**

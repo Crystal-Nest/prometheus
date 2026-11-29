@@ -8,7 +8,6 @@ import net.minecraft.world.entity.Entity;
 /**
  * Fabric entity data attachments helper.
  */
-@SuppressWarnings("UnstableApiUsage")
 public final class FabricAttachmentHelper implements AttachmentHelper {
   @Override
   public Identifier getFireType(Entity entity) {

@@ -46,22 +46,24 @@ public class VariantCampfireBlock extends CampfireBlock implements FireTyped {
   /**
    * @param fireType fire type.
    * @param spawnParticles whether to spawn crackling particles.
-   * @param addDefaultProperties whether to add default block properties.
+   * @param addDefaultProperties whether to add default block properties, including light while lit.
    * @param properties block properties.
    */
   public VariantCampfireBlock(Identifier fireType, boolean spawnParticles, boolean addDefaultProperties, Properties properties) {
-    super(spawnParticles, Math.round(FireManager.getProperty(fireType, Fire::getDamage)), (addDefaultProperties ? addDefaultProperties(properties) : properties).lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? FireManager.light(fireType) : 0));
+    super(spawnParticles, Math.round(FireManager.getProperty(fireType, Fire::getDamage)), addDefaultProperties ? addDefaultProperties(fireType, properties) : properties);
     this.fireType = fireType;
   }
 
   /**
    * Adds the default properties.
    *
+   * @param fireType fire type supplying the default light.
    * @param properties initial properties.
    * @return combination of initial and default properties.
    */
-  private static Properties addDefaultProperties(Properties properties) {
-    return properties.mapColor(MapColor.PODZOL).instrument(NoteBlockInstrument.BASS).strength(2).sound(SoundType.WOOD).noOcclusion().ignitedByLava();
+  private static Properties addDefaultProperties(Identifier fireType, Properties properties) {
+    return properties.mapColor(MapColor.PODZOL).instrument(NoteBlockInstrument.BASS).strength(2).sound(SoundType.WOOD).noOcclusion().ignitedByLava()
+      .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? FireManager.light(fireType) : 0);
   }
 
   /**

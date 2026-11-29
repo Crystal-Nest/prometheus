@@ -12,6 +12,7 @@ import it.crystalnest.cobweb.api.registry.CobwebRegistry;
 import it.crystalnest.cobweb.platform.model.Platform;
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.QuadriFunction;
+import it.crystalnest.prometheus.api.block.FireSourceSettings;
 import it.crystalnest.prometheus.api.block.VariantCampfireBlock;
 import it.crystalnest.prometheus.api.block.VariantFireBlock;
 import it.crystalnest.prometheus.api.block.VariantLanternBlock;
@@ -105,6 +106,43 @@ public final class FireRegistrar {
   }
 
   /**
+   * Registers a fire source with explicit support and propagation settings.
+   *
+   * @param fireType fire type.
+   * @param settings source block settings.
+   * @return registered source block.
+   */
+  public static CobwebEntry<VariantFireBlock> registerFireSource(Identifier fireType, FireSourceSettings settings) {
+    return registerFireSource(fireType, FireManager.getComponentPath(fireType, Fire.Component.SOURCE_BLOCK), MapColor.FIRE, settings);
+  }
+
+  /**
+   * Registers a configured source block under the given path.
+   *
+   * @param fireType fire type.
+   * @param blockId block path within the fire type's namespace.
+   * @param color map color.
+   * @param settings source block settings.
+   * @return registered source block.
+   */
+  public static CobwebEntry<VariantFireBlock> registerFireSource(Identifier fireType, String blockId, MapColor color, FireSourceSettings settings) {
+    return registerFireSource(fireType, blockId, color, (type, properties) -> new VariantFireBlock(type, settings, properties));
+  }
+
+  /**
+   * Allows a spreading source to ignite another registered fire type if the destination can support it and native spread permits it.
+   * Declarations are additive and can refer to sources such as the vanilla block {@code minecraft:fire}.
+   * A variant source must enable {@link FireSourceSettings#crossTypeSpread()} for these declarations to apply.
+   * Declare during mod initialization.
+   *
+   * @param sourceBlock registered source block ID.
+   * @param resultFireType allowed result fire type.
+   */
+  public static void allowCrossTypeSpread(Identifier sourceBlock, Identifier resultFireType) {
+    FireManager.allowCrossTypeSpread(sourceBlock, resultFireType);
+  }
+
+  /**
    * Registers the source block for the specified fire.<p>
    * <p>
    * Use the {@link #registerFireSource(Identifier, String, MapColor, BiFunction)} overload if you need to register more than one fire source block for your fire.
@@ -137,7 +175,7 @@ public final class FireRegistrar {
    * Use the {@link #registerFireSource(Identifier, String, TagKey, MapColor, TriFunction)} overload if you need to register more than one fire source block for your fire.
    *
    * @param fireType fire type.
-   * @param base {@link VariantFireBlock#base}.
+   * @param base tag of blocks that can support the source.
    * @param color light color.
    * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
@@ -170,7 +208,7 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param blockId block ID.
-   * @param base {@link VariantFireBlock#base}.
+   * @param base tag of blocks that can support the source.
    * @param color light color.
    * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
@@ -188,7 +226,7 @@ public final class FireRegistrar {
    *
    * @param fireType fire type.
    * @param blockId block ID.
-   * @param color light color.
+   * @param color map color.
    * @param constructor {@link VariantFireBlock} constructor.
    * @param <T> source block type.
    * @return {@link CobwebEntry} for the source block.
