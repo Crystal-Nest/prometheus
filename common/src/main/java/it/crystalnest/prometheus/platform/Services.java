@@ -2,6 +2,7 @@ package it.crystalnest.prometheus.platform;
 
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.platform.services.AttachmentHelper;
+import it.crystalnest.prometheus.platform.services.FireSpreadHelper;
 import it.crystalnest.prometheus.platform.services.NetworkHelper;
 
 import java.util.ServiceLoader;
@@ -20,6 +21,11 @@ public final class Services {
    * Provides access to entity data attachments.
    */
   public static final AttachmentHelper ATTACHMENT = load(AttachmentHelper.class);
+
+  /**
+   * Provides loader-specific flammability and fuel consumption behavior.
+   */
+  public static final FireSpreadHelper FIRE_SPREAD = load(FireSpreadHelper.class);
 
   private Services() {}
 

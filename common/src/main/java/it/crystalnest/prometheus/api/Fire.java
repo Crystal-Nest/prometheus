@@ -261,20 +261,19 @@ public final class Fire {
    */
   @Nullable
   public Identifier getComponent(Component<?, ?> component) {
-    ImmutableList<Identifier> values = components.get(component);
-    return values == null || values.isEmpty() ? null : values.getFirst();
+    List<Identifier> values = getComponentList(component);
+    return values.isEmpty() ? null : values.getFirst();
   }
 
   /**
-   * Returns all the {@link Identifier}s associated with specified {@link Component}.<p>
-   * Might be {@code null} if this fire doesn't have the specified component.
+   * Returns the IDs associated with the specified component in definition order.
    *
    * @param component {@link Component}.
-   * @return all the {@link Identifier}s associated with specified {@link Component}.
+   * @return an immutable list of IDs, empty if the component has no IDs.
    */
-  @Nullable
+  @NotNull
   public List<Identifier> getComponentList(Component<?, ?> component) {
-    return components.get(component);
+    return components.getOrDefault(component, ImmutableList.of());
   }
 
   @Override
@@ -429,16 +428,13 @@ public final class Fire {
     }
 
     /**
-     * Returns the value associated to this component by retrieving the ID from the given {@link Fire}.<br>
-     * Might be {@code null} if no value was registered with the given ID.
+     * Resolves each ID associated with this component in the given fire.
      *
      * @param fire {@link Fire}.
-     * @return the value associated to this component.
+     * @return an unmodifiable list of values, empty if the component has no IDs, with {@code null} entries for unresolved IDs.
      */
-    @Nullable
     List<T> getValues(Fire fire) {
-      List<Identifier> list = fire.getComponentList(this);
-      return list == null ? null : list.stream().map(this::getValue).toList();
+      return fire.getComponentList(this).stream().map(this::getValue).toList();
     }
 
     /**
@@ -463,14 +459,13 @@ public final class Fire {
     }
 
     /**
-     * Returns the value associated to this component by retrieving the ID from the given {@link Fire}.
+     * Resolves each ID associated with this component in the given fire as an optional value.
      *
      * @param fire {@link Fire}.
-     * @return the value associated to this component.
+     * @return an unmodifiable list of optional values, empty if the component has no IDs.
      */
     List<Optional<T>> getOptionalValues(Fire fire) {
-      List<Identifier> list = fire.getComponentList(this);
-      return list == null ? List.of() : list.stream().map(this::getOptionalValue).toList();
+      return fire.getComponentList(this).stream().map(this::getOptionalValue).toList();
     }
 
     /**

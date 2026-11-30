@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -279,21 +280,6 @@ public final class FireManager {
   }
 
   /**
-   * Finds a fresh placement state for a registered fire type.
-   *
-   * @param fireType requested type.
-   * @param level level containing the target.
-   * @param pos prospective flame position.
-   * @return an eligible source state, or an empty result if the type or a viable source is unavailable.
-   */
-  public static Optional<BlockState> findFirePlacement(Identifier fireType, LevelReader level, BlockPos pos) {
-    if (isRegisteredType(fireType) && level.isEmptyBlock(pos) && level.getFluidState(pos).isEmpty()) {
-      return Optional.ofNullable(findResult(getFire(fireType), level, pos, 0, false));
-    }
-    return Optional.empty();
-  }
-
-  /**
    * Adds an allowed spread result for a source block.
    *
    * @param source registered source block ID.
@@ -301,31 +287,6 @@ public final class FireManager {
    */
   static void allowCrossTypeSpread(Identifier source, Identifier result) {
     crossTypeResults.computeIfAbsent(source, key -> ConcurrentHashMap.newKeySet()).add(result);
-  }
-
-  /**
-   * Finds a valid variant chosen by its base tag during fresh, untyped ignition.
-   *
-   * @param level target level.
-   * @param pos prospective flame position.
-   * @return an eligible variant state, or {@code null} to use vanilla ignition.
-   */
-  @Nullable
-  @ApiStatus.Internal
-  public static BlockState findBaseMatch(LevelReader level, BlockPos pos) {
-    if (level.getFluidState(pos).isEmpty()) {
-      for (Fire fire : getFires()) {
-        for (Identifier id : sourceIds(fire)) {
-          if (BuiltInRegistries.BLOCK.getValue(id) instanceof VariantFireBlock variant && variant.matchesBase(level, pos)) {
-            BlockState state = placementState(variant, level, pos, 0);
-            if (state != null) {
-              return state;
-            }
-          }
-        }
-      }
-    }
-    return null;
   }
 
   /**
@@ -340,7 +301,7 @@ public final class FireManager {
    */
   @Nullable
   @ApiStatus.Internal
-  public static BlockState findSpread(FireBlock source, Level level, BlockPos pos, int age, boolean nearRain) {
+  public static BlockState findSpread(BaseFireBlock source, Level level, BlockPos pos, int age, boolean nearRain) {
     if (level.getFluidState(pos).isEmpty()) {
       VariantFireBlock variant = source instanceof VariantFireBlock block ? block : null;
       Identifier sourceType = variant == null ? DEFAULT_FIRE_TYPE : variant.getFireType();
@@ -377,7 +338,7 @@ public final class FireManager {
    */
   @Nullable
   private static BlockState findResult(Fire fire, LevelReader level, BlockPos pos, int age, boolean raining) {
-    for (Identifier id : sourceIds(fire)) {
+    for (Identifier id : fire.getComponentList(Fire.Component.SOURCE_BLOCK)) {
       BlockState state = eligibleState(BuiltInRegistries.BLOCK.getValue(id), fire, level, pos, age, raining);
       if (state != null) {
         return state;
@@ -401,9 +362,7 @@ public final class FireManager {
   private static BlockState eligibleState(Block block, Fire fire, LevelReader level, BlockPos pos, int age, boolean raining) {
     Identifier type = fire.getFireType();
     VariantFireBlock variant = block instanceof VariantFireBlock source ? source : null;
-    if ((block != Blocks.FIRE || DEFAULT_FIRE_TYPE.equals(type))
-      && (variant == null || variant.getFireType().equals(type))
-      && (!raining || fire.lifetime() != Fire.Lifetime.FINITE_RAIN_SENSITIVE)) {
+    if ((block != Blocks.FIRE || DEFAULT_FIRE_TYPE.equals(type)) && (variant == null || variant.getFireType().equals(type)) && (!raining || fire.lifetime() != Fire.Lifetime.FINITE_RAIN_SENSITIVE)) {
       return placementState(block, level, pos, age);
     }
     return null;
@@ -419,25 +378,18 @@ public final class FireManager {
    * @return its state, or {@code null} if the block is not a viable fire source.
    */
   @Nullable
-  private static BlockState placementState(Block block, LevelReader level, BlockPos pos, int age) {
+  public static BlockState placementState(Block block, LevelReader level, BlockPos pos, int age) {
     if (block instanceof BaseFireBlock) {
-      BlockState state = block instanceof FireBlock ? ((FireBlockAccessor) block).invokeGetStateForPlacement(level, pos) : block.defaultBlockState();
+      BlockState state = switch (block) {
+        case VariantFireBlock variant -> variant.getStateForPlacement(level, pos);
+        case FireBlock fire -> ((FireBlockAccessor) fire).invokeGetStateForPlacement(level, pos);
+        default -> block.defaultBlockState();
+      };
       if (state.canSurvive(level, pos)) {
         return state.hasProperty(FireBlock.AGE) ? state.setValue(FireBlock.AGE, age) : state;
       }
     }
     return null;
-  }
-
-  /**
-   * Returns the source IDs of a fire in component order.
-   *
-   * @param fire fire definition.
-   * @return immutable source IDs, possibly empty.
-   */
-  private static List<Identifier> sourceIds(Fire fire) {
-    var ids = fire.getComponentList(Fire.Component.SOURCE_BLOCK);
-    return ids == null ? List.of() : ids;
   }
 
   /**
@@ -501,14 +453,14 @@ public final class FireManager {
   }
 
   /**
-   * Returns the specified component of the specified fire.<br>
-   * Defaults to the component of the {@link #DEFAULT_FIRE} if the specified fire is not registered.
+   * Returns the component IDs of the specified fire in definition order.<br>
+   * Uses the {@link #DEFAULT_FIRE} if the specified fire is not registered.
    *
    * @param fireType fire type.
    * @param component component.
-   * @return component {@link Identifier}.
+   * @return an immutable list of IDs, empty if the component has no IDs.
    */
-  @Nullable
+  @NotNull
   public static List<Identifier> getComponentIds(Identifier fireType, Fire.Component<?, ?> component) {
     return getFire(fireType).getComponentList(component);
   }
@@ -530,19 +482,18 @@ public final class FireManager {
   }
 
   /**
-   * Returns the specified component value of the specified fire.<br>
-   * Defaults to the component value of the {@link #DEFAULT_FIRE} if the specified fire is not registered.
+   * Returns the component values of the specified fire in definition order.<br>
+   * Uses the {@link #DEFAULT_FIRE} if the specified fire is not registered.
    *
    * @param fireType fire type.
    * @param component component.
    * @param <R> component registry.
    * @param <T> component value type.
-   * @return component value.
+   * @return an unmodifiable list of values, empty if the component has no IDs, with {@code null} entries for unresolved IDs.
    */
-  @Nullable
+  @NotNull
   public static <R, T extends R> List<T> getComponentList(Identifier fireType, Fire.Component<R, T> component) {
-    List<Identifier> list = getComponentIds(fireType, component);
-    return list == null ? null : list.stream().map(component::getValue).toList();
+    return component.getValues(getFire(fireType));
   }
 
   /**
@@ -563,17 +514,17 @@ public final class FireManager {
    *
    * @param fireType fire type.
    * @param component component.
-   * @return component {@link Identifier} path.
+   * @return an unmodifiable list of component ID paths, empty if the component has no IDs.
    */
   @NotNull
   private static List<String> getComponentPaths(Identifier fireType, Fire.Component<?, ?> component) {
-    return Objects.requireNonNull(getComponentIds(fireType, component)).stream().map(Identifier::getPath).toList();
+    return getComponentIds(fireType, component).stream().map(Identifier::getPath).toList();
   }
 
   /**
    * Returns the specified component value of the specified fire.<br>
    * Defaults to the component value of the {@link #DEFAULT_FIRE} if the specified fire is not registered.<br>
-   * There might be multiple values for the same component; to retrieve them all use {@link #getRequiredComponentList(Identifier, Fire.Component)} instead.
+   * To retrieve every value for the component, use {@link #getComponentList(Identifier, Fire.Component)}.
    *
    * @param fireType fire type.
    * @param component component.
@@ -591,7 +542,7 @@ public final class FireManager {
    * Returns the specified component value of the specified fire.
    * Unlike {@link #getRequiredComponent(Identifier, Fire.Component)}, the parameter {@code id} of this overload allows to specify which of the (possibly) many values for this component to select.<br>
    * Defaults to the component value of the {@link #DEFAULT_FIRE} if the specified fire is not registered.<br>
-   * There might be multiple values for the same component; to retrieve them all use {@link #getRequiredComponentList(Identifier, Fire.Component)} instead.
+   * To retrieve every value for the component, use {@link #getComponentList(Identifier, Fire.Component)}.
    *
    * @param fireType fire type.
    * @param component component.
@@ -599,27 +550,13 @@ public final class FireManager {
    * @param <R> component registry.
    * @param <T> component value type.
    * @return component value.
-   * @throws NullPointerException if the specified fire is registered but doesn't have the specified component.
+   * @throws NoSuchElementException if the component has no ID with the requested path.
+   * @throws NullPointerException if the matching ID does not resolve to a registry value.
    */
   @NotNull
   public static <R, T extends R> T getRequiredComponent(Identifier fireType, Fire.Component<R, T> component, String id) throws NullPointerException {
-    return Objects.requireNonNull(component.getValue(Objects.requireNonNull(getComponentIds(fireType, component)).stream().filter(path -> path.getPath().equals(id)).findFirst().orElseThrow()));
-  }
-
-  /**
-   * Returns the specified component value of the specified fire.<br>
-   * Defaults to the component value of the {@link #DEFAULT_FIRE} if the specified fire is not registered.
-   *
-   * @param fireType fire type.
-   * @param component component.
-   * @param <R> component registry.
-   * @param <T> component value type.
-   * @return component value.
-   * @throws NullPointerException if the specified fire is registered but doesn't have the specified component.
-   */
-  @NotNull
-  public static <R, T extends R> List<T> getRequiredComponentList(Identifier fireType, Fire.Component<R, T> component) throws NullPointerException {
-    return Objects.requireNonNull(getComponentIds(fireType, component)).stream().map(component::getValue).toList();
+    Identifier match = getComponentIds(fireType, component).stream().filter(path -> path.getPath().equals(id)).findFirst().orElseThrow();
+    return Objects.requireNonNull(component.getValue(match));
   }
 
   /**
@@ -642,7 +579,7 @@ public final class FireManager {
    * @return component ID list.
    */
   public static List<List<Identifier>> getComponentIdsList(Fire.Component<?, ?> component) {
-    return FIRES.values().stream().map(fire -> fire.getComponentList(component)).filter(l -> !(l == null || l.isEmpty())).toList();
+    return FIRES.values().stream().map(fire -> fire.getComponentList(component)).filter(list -> !list.isEmpty()).toList();
   }
 
   /**
@@ -669,7 +606,7 @@ public final class FireManager {
    * @return component value list.
    */
   public static <R, T extends R> List<List<T>> getComponentListList(Fire.Component<R, T> component) {
-    return FIRES.values().stream().map(component::getValues).filter(l -> !(l == null || l.isEmpty())).toList();
+    return FIRES.values().stream().map(component::getValues).filter(list -> !list.isEmpty()).toList();
   }
 
   /**
@@ -835,10 +772,7 @@ public final class FireManager {
    * @return the object's fire type.
    */
   public static <R, T extends R> Identifier getFireType(Fire.Component<R, T> component, T object) {
-    return FireManager.getFireTypes().stream().filter(type -> {
-      List<T> list = FireManager.getComponentList(type, component);
-      return list != null && list.contains(object);
-    }).findFirst().orElse(DEFAULT_FIRE_TYPE);
+    return FireManager.getFireTypes().stream().filter(type -> FireManager.getComponentList(type, component).contains(object)).findFirst().orElse(DEFAULT_FIRE_TYPE);
   }
 
   /**

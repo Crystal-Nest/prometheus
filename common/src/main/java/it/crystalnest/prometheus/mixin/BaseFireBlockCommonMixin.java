@@ -5,8 +5,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
+import it.crystalnest.prometheus.api.block.VariantFireBlock;
 import it.crystalnest.prometheus.api.type.FireTypeChanger;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.commons.lang3.function.TriFunction;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,7 +45,7 @@ public abstract class BaseFireBlockCommonMixin implements FireTypeChanger {
    */
   @ModifyReturnValue(method = "getState", at = @At(value = "RETURN"))
   private static BlockState modifyGetState(BlockState original, BlockGetter level, BlockPos pos) {
-    BlockState candidate = level instanceof LevelReader reader ? FireManager.findBaseMatch(reader, pos) : null;
+    BlockState candidate = level instanceof LevelReader reader ? findBaseMatch(reader, pos) : null;
     return candidate == null ? original : candidate;
   }
 
@@ -67,5 +70,30 @@ public abstract class BaseFireBlockCommonMixin implements FireTypeChanger {
   @Override
   public void setFireType(Identifier fireType) {
     this.fireType = fireType;
+  }
+
+  /**
+   * Finds a valid variant chosen by its base tag during fresh, untyped ignition.
+   *
+   * @param level target level.
+   * @param pos prospective flame position.
+   * @return an eligible variant state, or {@code null} to use vanilla ignition.
+   */
+  @Unique
+  @Nullable
+  private static BlockState findBaseMatch(LevelReader level, BlockPos pos) {
+    if (level.getFluidState(pos).isEmpty()) {
+      for (Fire fire : FireManager.getFires()) {
+        for (Identifier id : fire.getComponentList(Fire.Component.SOURCE_BLOCK)) {
+          if (BuiltInRegistries.BLOCK.getValue(id) instanceof VariantFireBlock variant && variant.matchesBase(level, pos)) {
+            BlockState state = FireManager.placementState(variant, level, pos, 0);
+            if (state != null) {
+              return state;
+            }
+          }
+        }
+      }
+    }
+    return null;
   }
 }
