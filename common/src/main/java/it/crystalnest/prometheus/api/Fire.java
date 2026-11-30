@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -107,6 +108,11 @@ public final class Fire {
   private final Lifetime lifetime;
 
   /**
+   * Cross-type spread rules shared by this fire type's sources.
+   */
+  private final Spread spread;
+
+  /**
    * {@link DamageSource} getter for when the entity takes damage from a campfire.
    */
   private final Function<Entity, DamageSource> onCampfireGetter;
@@ -138,6 +144,8 @@ public final class Fire {
    * @param damage {@link #damage}.
    * @param invertHealAndHarm {@link #invertHealAndHarm}.
    * @param lifetime {@link #lifetime}.
+   * @param spread {@link #spread}.
+   * @param onCampfireGetter {@link #onCampfireGetter}.
    * @param inFireGetter {@link #inFireGetter}.
    * @param onFireGetter {@link #onFireGetter}.
    * @param behavior {@link #behavior}.
@@ -149,6 +157,7 @@ public final class Fire {
     float damage,
     boolean invertHealAndHarm,
     Lifetime lifetime,
+    Spread spread,
     Function<Entity, DamageSource> onCampfireGetter,
     Function<Entity, DamageSource> inFireGetter,
     Function<Entity, DamageSource> onFireGetter,
@@ -160,6 +169,7 @@ public final class Fire {
     this.damage = damage;
     this.invertHealAndHarm = invertHealAndHarm;
     this.lifetime = lifetime;
+    this.spread = spread;
     this.onCampfireGetter = onCampfireGetter;
     this.inFireGetter = inFireGetter;
     this.onFireGetter = onFireGetter;
@@ -210,6 +220,15 @@ public final class Fire {
    */
   public Lifetime lifetime() {
     return lifetime;
+  }
+
+  /**
+   * Returns this fire type's cross-type spread rules.
+   *
+   * @return the shared spread rules.
+   */
+  public Spread spread() {
+    return spread;
   }
 
   /**
@@ -279,6 +298,29 @@ public final class Fire {
   @Override
   public String toString() {
     return "Fire{" + "fireType=" + fireType + ", light=" + light + ", damage=" + damage + ", invertHealAndHarm=" + invertHealAndHarm + ", lifetime=" + lifetime + ", components=" + components + "}";
+  }
+
+  /**
+   * Defines permissions for spread between different fire types.
+   *
+   * @param toTypes allowed outgoing cross-type results, or {@link Optional#empty()} to allow any eligible type.
+   * @param fromVanilla whether this fire accepts spread from normal fire.
+   * @param fromCustom whether this fire accepts spread from another custom fire.
+   */
+  public record Spread(Optional<Set<Identifier>> toTypes, boolean fromVanilla, boolean fromCustom) {
+    /**
+     * Same-type outgoing spread, vanilla opt-in and custom incoming spread allowed.
+     */
+    public static final Spread DEFAULT = new Spread(Optional.of(Set.of()), false, true);
+
+    /**
+     * @param toTypes allowed outgoing cross-type results, or {@link Optional#empty()} to allow any eligible type.
+     * @param fromVanilla whether this fire accepts spread from normal fire.
+     * @param fromCustom whether this fire accepts spread from another custom fire.
+     */
+    public Spread {
+      toTypes = toTypes.map(Set::copyOf);
+    }
   }
 
   /**
@@ -561,6 +603,11 @@ public final class Fire {
     private Lifetime lifetime;
 
     /**
+     * Shared cross-type spread rules. Defaults to {@link Spread#DEFAULT}.
+     */
+    private Spread spread;
+
+    /**
      * {@link Fire} instance {@link Fire#onCampfireGetter campfireGetter}.<br>
      * Optional, defaults to {@link #DEFAULT_ON_CAMPFIRE_GETTER}.<br>
      * If changed from the default, remember to add translations for the new death messages!
@@ -669,6 +716,17 @@ public final class Fire {
      */
     public Builder setLifetime(Lifetime lifetime) {
       this.lifetime = lifetime;
+      return this;
+    }
+
+    /**
+     * Sets the cross-type spread rules shared by this fire type's sources.
+     *
+     * @param spread incoming and outgoing permissions.
+     * @return this builder.
+     */
+    public Builder setSpread(Spread spread) {
+      this.spread = spread;
       return this;
     }
 
@@ -855,6 +913,7 @@ public final class Fire {
       damage = DEFAULT_DAMAGE;
       invertHealAndHarm = DEFAULT_INVERT_HEAL_AND_HARM;
       lifetime = DEFAULT_LIFETIME;
+      spread = Spread.DEFAULT;
       onCampfireGetter = DEFAULT_ON_CAMPFIRE_GETTER;
       inFireGetter = DEFAULT_IN_FIRE_GETTER;
       onFireGetter = DEFAULT_ON_FIRE_GETTER;
@@ -871,7 +930,7 @@ public final class Fire {
      */
     public Fire build() throws IllegalStateException {
       if (FireManager.isValidFireId(fireId) && FireManager.isValidModId(modId)) {
-        return new Fire(FireManager.sanitize(modId, fireId), light, damage, invertHealAndHarm, lifetime, onCampfireGetter, inFireGetter, onFireGetter, behavior, components);
+        return new Fire(FireManager.sanitize(modId, fireId), light, damage, invertHealAndHarm, lifetime, spread, onCampfireGetter, inFireGetter, onFireGetter, behavior, components);
       }
       throw new IllegalStateException("Attempted to build a Fire with a non-valid fireId [" + fireId + "] or modId [" + modId + "].");
     }

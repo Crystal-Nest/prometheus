@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
+import it.crystalnest.prometheus.api.block.source.FirePlacement;
 import it.crystalnest.prometheus.api.block.VariantFireBlock;
 import it.crystalnest.prometheus.api.type.FireTypeChanger;
 import net.minecraft.core.BlockPos;
@@ -28,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * Injects into {@link BaseFireBlock} to alter Fire behavior for consistency.
  */
 @Mixin(BaseFireBlock.class)
-public abstract class BaseFireBlockCommonMixin implements FireTypeChanger {
+public abstract class BaseFireBlockMixin implements FireTypeChanger {
   /**
    * Fire Type.
    */
@@ -86,7 +87,7 @@ public abstract class BaseFireBlockCommonMixin implements FireTypeChanger {
       for (Fire fire : FireManager.getFires()) {
         for (Identifier id : fire.getComponentList(Fire.Component.SOURCE_BLOCK)) {
           if (BuiltInRegistries.BLOCK.getValue(id) instanceof VariantFireBlock variant && variant.matchesBase(level, pos)) {
-            BlockState state = FireManager.placementState(variant, level, pos, 0);
+            BlockState state = FirePlacement.placementState(variant, level, pos, 0);
             if (state != null) {
               return state;
             }

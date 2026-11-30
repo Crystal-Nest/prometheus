@@ -2,13 +2,15 @@ package it.crystalnest.prometheus.api.block;
 
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
+import it.crystalnest.prometheus.api.block.source.FirePlacement;
+import it.crystalnest.prometheus.api.block.source.FirePlacement.SpreadTarget;
+import it.crystalnest.prometheus.api.block.source.FireSourceSettings;
 import it.crystalnest.prometheus.api.type.FireTyped;
 import it.crystalnest.prometheus.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -28,7 +30,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
@@ -317,7 +318,6 @@ public class VariantFireBlock extends BaseFireBlock implements FireTyped {
       int chance = (direction.getAxis() == Direction.Axis.Y ? 250 : 300) - (increasedBurnout ? 50 : 0);
       tryBurnFuel(level, pos.relative(direction), direction.getOpposite(), chance, age, random);
     }
-
     BlockPos.MutableBlockPos target = new BlockPos.MutableBlockPos();
     for (int x = -1; x <= 1; x++) {
       for (int z = -1; z <= 1; z++) {
@@ -331,7 +331,7 @@ public class VariantFireBlock extends BaseFireBlock implements FireTyped {
                 chance /= 2;
               }
               if (chance > 0 && random.nextInt(100 * Math.max(1, y)) <= chance) {
-                BlockState result = FireManager.findSpread(this, level, target, spreadAge(age, random), true);
+                BlockState result = FirePlacement.findSpreadResult(this, level, target, spreadAge(age, random), SpreadTarget.EMPTY_SPACE).orElse(null);
                 if (result != null) {
                   level.setBlockAndUpdate(target, result);
                 }
@@ -372,15 +372,17 @@ public class VariantFireBlock extends BaseFireBlock implements FireTyped {
    */
   private void tryBurnFuel(Level level, BlockPos pos, Direction face, int chance, int age, RandomSource random) {
     BlockState fuel = level.getBlockState(pos);
-    if (fuel.getFluidState().isEmpty() && !fuel.is(BlockTags.FIRE) && settings.mayConsume(fuel)) {
+    if (FirePlacement.canBeFuel(fuel) && settings.mayConsume(fuel)) {
       int odds = Services.FIRE_SPREAD.getBurnOdds(level, pos, face);
       if (random.nextInt(chance) < odds) {
         Services.FIRE_SPREAD.consumeFuel(level, pos, face, () -> {
-          BlockState result = random.nextInt(age + 10) < 5 ? FireManager.findSpread(this, level, pos, spreadAge(age, random), false) : null;
-          if (result == null) {
-            level.removeBlock(pos, false);
-          } else {
+          BlockState result = random.nextInt(age + 10) < 5
+            ? FirePlacement.findSpreadResult(this, level, pos, spreadAge(age, random), SpreadTarget.fuelReplacement(fuel)).orElse(null)
+            : null;
+          if (result != null) {
             level.setBlockAndUpdate(pos, result);
+          } else if (level.getBlockState(pos) == fuel) {
+            level.removeBlock(pos, false);
           }
         });
       }

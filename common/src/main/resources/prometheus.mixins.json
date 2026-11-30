@@ -6,7 +6,7 @@
   "mixins": [
     "AbstractArrowMixin",
     "AbstractHurtingProjectileMixin",
-    "BaseFireBlockCommonMixin",
+    "BaseFireBlockMixin",
     "CampfireBlockMixin",
     "EntityMixin",
     "FireBlockAccessor",

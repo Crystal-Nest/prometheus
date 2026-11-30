@@ -3,10 +3,10 @@ package it.crystalnest.prometheus.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import it.crystalnest.prometheus.api.FireManager;
+import it.crystalnest.prometheus.api.block.source.FirePlacement;
+import it.crystalnest.prometheus.api.block.source.FirePlacement.SpreadTarget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Blocks;
@@ -62,7 +62,7 @@ public abstract class FireBlockMixin {
   @Inject(method = "checkBurnOut", at = @At("HEAD"), cancellable = true)
   private void onCheckBurnOut(CallbackInfo ci, @Local(argsOnly = true) Level level, @Local(argsOnly = true) BlockPos pos) {
     BlockState fuel = level.getBlockState(pos);
-    if ((Object) this == Blocks.FIRE && (!fuel.getFluidState().isEmpty() || fuel.is(BlockTags.FIRE))) {
+    if ((Object) this == Blocks.FIRE && !FirePlacement.canBeFuel(fuel)) {
       ci.cancel();
     }
   }
@@ -81,8 +81,7 @@ public abstract class FireBlockMixin {
   @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/FireBlock;getStateWithAge(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/block/state/BlockState;"))
   private BlockState wrapGetStateWithAgeInTick(FireBlock instance, LevelReader level, BlockPos pos, int age, Operation<BlockState> original) {
     if (instance == Blocks.FIRE && level instanceof Level world) {
-      BlockState result = FireManager.findSpread(instance, world, pos, age, true);
-      return result == null ? Blocks.AIR.defaultBlockState() : result;
+      return FirePlacement.findSpreadResult(instance, world, pos, age, SpreadTarget.EMPTY_SPACE).orElse(Blocks.AIR.defaultBlockState());
     }
     return original.call(instance, level, pos, age);
   }
@@ -96,13 +95,13 @@ public abstract class FireBlockMixin {
    * @param pos prospective flame position.
    * @param age age computed by vanilla.
    * @param original native state selection.
+   * @param oldState original fuel state.
    * @return the result state, with air indicating consumption without a flame.
    */
   @WrapOperation(method = "checkBurnOut", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/FireBlock;getStateWithAge(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/block/state/BlockState;"))
-  private BlockState wrapGetStateWithAgeInCheckBurnOut(FireBlock instance, LevelReader level, BlockPos pos, int age, Operation<BlockState> original) {
+  private BlockState wrapGetStateWithAgeInCheckBurnOut(FireBlock instance, LevelReader level, BlockPos pos, int age, Operation<BlockState> original, @Local(name = "oldState") BlockState oldState) {
     if (instance == Blocks.FIRE && level instanceof Level world) {
-      BlockState result = FireManager.findSpread(instance, world, pos, age, false);
-      return result == null ? Blocks.AIR.defaultBlockState() : result;
+      return FirePlacement.findSpreadResult(instance, world, pos, age, SpreadTarget.fuelReplacement(oldState)).orElse(Blocks.AIR.defaultBlockState());
     }
     return original.call(instance, level, pos, age);
   }
@@ -130,11 +129,15 @@ public abstract class FireBlockMixin {
    * @param pos target position.
    * @param state selected state.
    * @param original native placement.
+   * @param oldState original fuel state.
    * @return whether the target block changed.
    */
   @WrapOperation(method = "checkBurnOut", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
-  private boolean wrapSetBlockAndUpdateInCheckBurnOut(Level instance, BlockPos pos, BlockState state, Operation<Boolean> original) {
-    return (Object) this == Blocks.FIRE && state.isAir() ? instance.removeBlock(pos, false) : original.call(instance, pos, state);
+  private boolean wrapSetBlockAndUpdateInCheckBurnOut(Level instance, BlockPos pos, BlockState state, Operation<Boolean> original, @Local(name = "oldState") BlockState oldState) {
+    if ((Object) this == Blocks.FIRE && state.isAir()) {
+      return instance.getBlockState(pos) == oldState && instance.removeBlock(pos, false);
+    }
+    return original.call(instance, pos, state);
   }
 
   /**

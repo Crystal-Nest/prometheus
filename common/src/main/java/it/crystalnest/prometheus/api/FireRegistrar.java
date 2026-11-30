@@ -12,7 +12,7 @@ import it.crystalnest.cobweb.api.registry.CobwebRegistry;
 import it.crystalnest.cobweb.platform.model.Platform;
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.QuadriFunction;
-import it.crystalnest.prometheus.api.block.FireSourceSettings;
+import it.crystalnest.prometheus.api.block.source.FireSourceSettings;
 import it.crystalnest.prometheus.api.block.VariantCampfireBlock;
 import it.crystalnest.prometheus.api.block.VariantFireBlock;
 import it.crystalnest.prometheus.api.block.VariantLanternBlock;
@@ -127,19 +127,6 @@ public final class FireRegistrar {
    */
   public static CobwebEntry<VariantFireBlock> registerFireSource(Identifier fireType, String blockId, MapColor color, FireSourceSettings settings) {
     return registerFireSource(fireType, blockId, color, (type, properties) -> new VariantFireBlock(type, settings, properties));
-  }
-
-  /**
-   * Allows a spreading source to ignite another registered fire type if the destination can support it and native spread permits it.
-   * Declarations are additive and can refer to sources such as the vanilla block {@code minecraft:fire}.
-   * A variant source must enable {@link FireSourceSettings#crossTypeSpread()} for these declarations to apply.
-   * Declare during mod initialization.
-   *
-   * @param sourceBlock registered source block ID.
-   * @param resultFireType allowed result fire type.
-   */
-  public static void allowCrossTypeSpread(Identifier sourceBlock, Identifier resultFireType) {
-    FireManager.allowCrossTypeSpread(sourceBlock, resultFireType);
   }
 
   /**
