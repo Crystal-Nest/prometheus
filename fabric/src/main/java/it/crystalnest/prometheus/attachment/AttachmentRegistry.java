@@ -15,7 +15,6 @@ public final class AttachmentRegistry {
   /**
    * Fire type entity data attachment type.
    */
-  @SuppressWarnings("UnstableApiUsage")
   public static final AttachmentType<Identifier> FIRE_TYPE = net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry.create(
     Identifier.fromNamespaceAndPath(Constants.MOD_ID, "fire_type"),
     builder -> builder

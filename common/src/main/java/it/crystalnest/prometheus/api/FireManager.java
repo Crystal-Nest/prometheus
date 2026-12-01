@@ -113,7 +113,6 @@ public final class FireManager {
   /**
    * Default {@link DynamicBlockEntityType} for custom campfires.
    */
-  @ApiStatus.Internal
   private static CobwebEntry<DynamicBlockEntityType<@NotNull VariantCampfireBlockEntity>> variantCampfireEntityType;
 
   /**
