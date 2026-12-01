@@ -216,6 +216,11 @@ public class VariantFireBlock extends BaseFireBlock implements FireTyped {
   }
 
   @Override
+  public Identifier getFireType() {
+    return fireType;
+  }
+
+  @Override
   protected void createBlockStateDefinition(StateDefinition.@NonNull Builder<Block, BlockState> builder) {
     builder.add(AGE, FireBlock.NORTH, FireBlock.EAST, FireBlock.SOUTH, FireBlock.WEST, FireBlock.UP);
   }
@@ -546,10 +551,5 @@ public class VariantFireBlock extends BaseFireBlock implements FireTyped {
     } else if (!(replacement.getBlock() instanceof BaseFireBlock || replacement.is(BlockTags.FIRE))) {
       level.setBlockAndUpdate(pos, replacement);
     }
-  }
-
-  @Override
-  public Identifier getFireType() {
-    return fireType;
   }
 }

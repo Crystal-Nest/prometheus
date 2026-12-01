@@ -7,7 +7,7 @@ import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.api.block.source.FirePlacement;
 import it.crystalnest.prometheus.api.block.VariantFireBlock;
-import it.crystalnest.prometheus.api.type.FireTypeChanger;
+import it.crystalnest.prometheus.api.type.FireTyped;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -29,13 +29,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * Injects into {@link BaseFireBlock} to alter Fire behavior for consistency.
  */
 @Mixin(BaseFireBlock.class)
-public abstract class BaseFireBlockMixin implements FireTypeChanger {
-  /**
-   * Fire Type.
-   */
-  @Unique
-  private Identifier fireType;
-
+public abstract class BaseFireBlockMixin implements FireTyped {
   /**
    * Modifies the return value of {@link BaseFireBlock#getState(BlockGetter, BlockPos)}.<br>
    * Returns the most appropriate fire {@link BlockState}.
@@ -65,12 +59,7 @@ public abstract class BaseFireBlockMixin implements FireTypeChanger {
 
   @Override
   public Identifier getFireType() {
-    return fireType;
-  }
-
-  @Override
-  public void setFireType(Identifier fireType) {
-    this.fireType = fireType;
+    return FireManager.getFireType(Fire.Component.SOURCE_BLOCK, (BaseFireBlock) (Object) this);
   }
 
   /**

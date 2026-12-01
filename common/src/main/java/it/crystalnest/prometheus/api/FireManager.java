@@ -28,13 +28,14 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -91,9 +92,9 @@ public final class FireManager {
   );
 
   /**
-   * {@link ConcurrentHashMap} of all registered {@link Fire Fires}.
+   * Read-only snapshot of registered fires in registration order.
    */
-  private static final ConcurrentHashMap<Identifier, Fire> FIRES = new ConcurrentHashMap<>();
+  private static volatile Map<Identifier, Fire> fires = Map.of();
 
   /**
    * Default {@link DynamicBlockEntityType} for custom campfires.
@@ -164,26 +165,28 @@ public final class FireManager {
    * If the {@link Fire#fireType} is already registered, logs an error.
    *
    * @param fire {@link Fire} to register.
-   * @return whether the registration is successful.
+   * @return the registered fire or {@code null} if a different definition already uses its ID.
    */
   @Nullable
   public static synchronized Fire registerFire(Fire fire) {
-    Fire previous = FIRES.computeIfAbsent(fire.getFireType(), key -> {
-      // Need to manually set the fire type for blocks registered via data packs.
-      Fire.Component.SOURCE_BLOCK.getOptionalValues(fire).forEach(setTypeOrWarn(key));
-      Fire.Component.CAMPFIRE_BLOCK.getOptionalValues(fire).forEach(setTypeOrWarn(key));
-      Fire.Component.LANTERN_BLOCK.getOptionalValues(fire).forEach(setTypeOrWarn(key));
-      Fire.Component.TORCH_BLOCK.getOptionalValues(fire).forEach(setTypeOrWarn(key));
-      Fire.Component.WALL_TORCH_BLOCK.getOptionalValues(fire).forEach(setTypeOrWarn(key));
-      return fire;
-    });
-    if (previous != fire) {
-      Identifier fireType = fire.getFireType();
-      Constants.LOGGER.error("Fire [{}] was already registered with the following value: {}", fireType, getFire(fireType));
-      return null;
+    Identifier type = fire.getFireType();
+    Fire previous = fires.get(type);
+    if (previous == null) {
+      Consumer<Optional<Block>> setType = setTypeOrWarn(type);
+      Fire.Component.CAMPFIRE_BLOCK.getOptionalValues(fire).forEach(setType);
+      Fire.Component.LANTERN_BLOCK.getOptionalValues(fire).forEach(setType);
+      Fire.Component.TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
+      Fire.Component.WALL_TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
+      Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
+      registered.put(type, fire);
+      fires = Collections.unmodifiableMap(registered);
     }
-    Constants.LOGGER.debug("Successfully registered Fire [{}]", fire);
-    return fire;
+    if (previous == null || previous == fire) {
+      Constants.LOGGER.debug("Successfully registered Fire [{}]", fire);
+      return fire;
+    }
+    Constants.LOGGER.error("Fire [{}] was already registered with the following value: {}", type, previous);
+    return null;
   }
 
   /**
@@ -232,13 +235,16 @@ public final class FireManager {
    * Internally use only, do not use elsewhere!
    *
    * @param fireType fire type.
-   * @return whether the fire was previously registered.
+   * @return the removed fire or {@code null} if no fire was removed.
    */
   @Nullable
   @ApiStatus.Internal
   public static synchronized Fire unregisterFire(Identifier fireType) {
-    if (!DEFAULT_FIRE_TYPE.equals(fireType)) {
-      return FIRES.remove(fireType);
+    if (!DEFAULT_FIRE_TYPE.equals(fireType) && fires.containsKey(fireType)) {
+      Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
+      Fire removed = registered.remove(fireType);
+      fires = Collections.unmodifiableMap(registered);
+      return removed;
     }
     return null;
   }
@@ -263,16 +269,16 @@ public final class FireManager {
    * @return registered {@link Fire} or {@link #DEFAULT_FIRE}.
    */
   public static Fire getFire(@Nullable Identifier fireType) {
-    return FIRES.getOrDefault(ensure(fireType), DEFAULT_FIRE);
+    return fireType == null ? DEFAULT_FIRE : fires.getOrDefault(fireType, DEFAULT_FIRE);
   }
 
   /**
-   * Returns the list of all registered {@link Fire}s.
+   * Returns all registered {@link Fire}s in registration order.
    *
    * @return the list of all registered {@link Fire}s.
    */
   public static List<Fire> getFires() {
-    return FIRES.values().stream().toList();
+    return List.copyOf(fires.values());
   }
 
   /**
@@ -297,7 +303,7 @@ public final class FireManager {
    * @return property list.
    */
   public static <T> List<T> getPropertyList(Function<Fire, T> getter) {
-    return FIRES.values().stream().map(getter).toList();
+    return fires.values().stream().map(getter).toList();
   }
 
   /**
@@ -442,7 +448,7 @@ public final class FireManager {
    * @return component ID list.
    */
   public static List<Identifier> getComponentIdList(Fire.Component<?, ?> component) {
-    return FIRES.values().stream().map(fire -> fire.getComponent(component)).filter(Objects::nonNull).toList();
+    return fires.values().stream().map(fire -> fire.getComponent(component)).filter(Objects::nonNull).toList();
   }
 
   /**
@@ -453,7 +459,7 @@ public final class FireManager {
    * @return component ID list.
    */
   public static List<List<Identifier>> getComponentIdsList(Fire.Component<?, ?> component) {
-    return FIRES.values().stream().map(fire -> fire.getComponentList(component)).filter(list -> !list.isEmpty()).toList();
+    return fires.values().stream().map(fire -> fire.getComponentList(component)).filter(list -> !list.isEmpty()).toList();
   }
 
   /**
@@ -467,7 +473,7 @@ public final class FireManager {
    * @return component value list.
    */
   public static <R, T extends R> List<T> getComponentList(Fire.Component<R, T> component) {
-    return FIRES.values().stream().map(component::getValue).filter(Objects::nonNull).toList();
+    return fires.values().stream().map(component::getValue).filter(Objects::nonNull).toList();
   }
 
   /**
@@ -480,7 +486,7 @@ public final class FireManager {
    * @return component value list.
    */
   public static <R, T extends R> List<List<T>> getComponentListList(Fire.Component<R, T> component) {
-    return FIRES.values().stream().map(component::getValues).filter(list -> !list.isEmpty()).toList();
+    return fires.values().stream().map(component::getValues).filter(list -> !list.isEmpty()).toList();
   }
 
   /**
@@ -522,7 +528,7 @@ public final class FireManager {
    * @return whether a fire is registered with the given {@code fireType}.
    */
   public static boolean isRegisteredType(@Nullable Identifier fireType) {
-    return fireType != null && FIRES.containsKey(fireType);
+    return fireType != null && fires.containsKey(fireType);
   }
 
   /**
@@ -542,7 +548,7 @@ public final class FireManager {
    * @return whether the given fire ID is a valid and registered fire ID.
    */
   public static boolean isRegisteredFireId(@Nullable String fireId) {
-    return isValidFireId(fireId) && FIRES.keySet().stream().anyMatch(fireType -> fireType.getPath().equals(fireId));
+    return isValidFireId(fireId) && fires.keySet().stream().anyMatch(fireType -> fireType.getPath().equals(fireId));
   }
 
   /**
@@ -562,7 +568,7 @@ public final class FireManager {
    * @return whether the given mod ID is a valid, loaded and registered mod ID.
    */
   public static boolean isRegisteredModId(@Nullable String modId) {
-    return isValidModId(modId) && FIRES.keySet().stream().anyMatch(fireType -> fireType.getNamespace().equals(modId));
+    return isValidModId(modId) && fires.keySet().stream().anyMatch(fireType -> fireType.getNamespace().equals(modId));
   }
 
   /**
@@ -615,7 +621,7 @@ public final class FireManager {
    * @return the list of all fire types.
    */
   public static List<Identifier> getFireTypes() {
-    return FIRES.keySet().stream().toList();
+    return fires.keySet().stream().toList();
   }
 
   /**
@@ -624,7 +630,7 @@ public final class FireManager {
    * @return the list of all registered fire IDs.
    */
   public static List<String> getFireIds() {
-    return FIRES.keySet().stream().map(Identifier::getPath).toList();
+    return fires.keySet().stream().map(Identifier::getPath).toList();
   }
 
   /**
@@ -633,7 +639,7 @@ public final class FireManager {
    * @return the list of all registered mod IDs.
    */
   public static List<String> getModIds() {
-    return FIRES.keySet().stream().map(Identifier::getNamespace).toList();
+    return fires.keySet().stream().map(Identifier::getNamespace).toList();
   }
 
   /**
