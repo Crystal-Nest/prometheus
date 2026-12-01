@@ -29,6 +29,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -103,6 +104,11 @@ public final class FireManager {
    * Reverse component lookup results for a particular fire registry snapshot.
    */
   private static volatile FireTypeCache fireTypeCache = new FireTypeCache(fires);
+
+  /**
+   * Applied data-driven definitions in registration order.
+   */
+  private static List<Fire> dataDrivenFires = List.of();
 
   /**
    * Default {@link DynamicBlockEntityType} for custom campfires.
@@ -194,11 +200,7 @@ public final class FireManager {
     Identifier type = fire.getFireType();
     Fire previous = fires.get(type);
     if (previous == null) {
-      Consumer<Optional<Block>> setType = setTypeOrWarn(type);
-      Fire.Component.CAMPFIRE_BLOCK.getOptionalValues(fire).forEach(setType);
-      Fire.Component.LANTERN_BLOCK.getOptionalValues(fire).forEach(setType);
-      Fire.Component.TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
-      Fire.Component.WALL_TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
+      setComponentTypes(fire);
       Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
       registered.put(type, fire);
       updateFires(registered);
@@ -209,6 +211,19 @@ public final class FireManager {
     }
     Constants.LOGGER.error("Fire [{}] was already registered with the following value: {}", type, previous);
     return null;
+  }
+
+  /**
+   * Assigns the type to bound components that support mutable typing.
+   *
+   * @param fire definition supplying the component IDs and fire type.
+   */
+  private static void setComponentTypes(Fire fire) {
+    Consumer<Optional<Block>> setType = setTypeOrWarn(fire.getFireType());
+    Fire.Component.CAMPFIRE_BLOCK.getOptionalValues(fire).forEach(setType);
+    Fire.Component.LANTERN_BLOCK.getOptionalValues(fire).forEach(setType);
+    Fire.Component.TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
+    Fire.Component.WALL_TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
   }
 
   /**
@@ -253,22 +268,43 @@ public final class FireManager {
   }
 
   /**
-   * Unregisters the specified fire.<br>
-   * Internally use only, do not use elsewhere!
+   * Replaces the applied data-driven definitions in one registry update.
+   * Code definitions retain their registration order and take precedence over data-driven definitions.
    *
-   * @param fireType fire type.
-   * @return the removed fire or {@code null} if no fire was removed.
+   * @param definitions data-driven definitions in application order.
+   * @return the definitions that were applied.
    */
-  @Nullable
   @ApiStatus.Internal
-  public static synchronized Fire unregisterFire(Identifier fireType) {
-    if (!DEFAULT_FIRE_TYPE.equals(fireType) && fires.containsKey(fireType)) {
+  public static synchronized List<Fire> replaceDataDrivenFires(List<Fire> definitions) {
+    if (!dataDrivenFires.isEmpty() || !definitions.isEmpty()) {
       Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
-      Fire removed = registered.remove(fireType);
+      for (Fire fire : dataDrivenFires) {
+        registered.remove(fire.getFireType());
+      }
+      List<Fire> applied = new ArrayList<>();
+      for (Fire fire : definitions) {
+        Identifier type = fire.getFireType();
+        if (registered.putIfAbsent(type, fire) == null) {
+          setComponentTypes(fire);
+          applied.add(fire);
+        } else {
+          Constants.LOGGER.error("Unable to register data-driven fire [{}] because its ID is already registered.", type);
+        }
+      }
       updateFires(registered);
-      return removed;
+      dataDrivenFires = List.copyOf(applied);
     }
-    return null;
+    return dataDrivenFires;
+  }
+
+  /**
+   * Returns the applied data-driven fire definitions in registration order.
+   *
+   * @return the current data-driven definitions.
+   */
+  @ApiStatus.Internal
+  public static synchronized List<Fire> getDataDrivenFires() {
+    return dataDrivenFires;
   }
 
   /**

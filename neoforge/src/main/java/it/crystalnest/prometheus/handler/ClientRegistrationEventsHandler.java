@@ -4,6 +4,7 @@ import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.api.client.FireClientManager;
+import it.crystalnest.prometheus.network.handler.FirePacketHandler;
 import net.minecraft.client.particle.FlameParticle;
 import net.minecraft.client.renderer.blockentity.CampfireRenderer;
 import net.minecraft.core.particles.ParticleTypes;
@@ -11,6 +12,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
@@ -56,5 +58,17 @@ public final class ClientRegistrationEventsHandler {
   @SubscribeEvent
   public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
     event.registerBlockEntityRenderer(FireManager.getVariantCampfireEntityType().get(), CampfireRenderer::new);
+  }
+
+  /**
+   * Clears data-driven fire state when the client disconnects.
+   *
+   * @param event client logout event.
+   */
+  @SubscribeEvent
+  public static void clearDataDrivenFires(ClientPlayerNetworkEvent.LoggingOut event) {
+    if (event.getConnection() != null) {
+      FirePacketHandler.disconnect(event.getConnection().isMemoryConnection());
+    }
   }
 }

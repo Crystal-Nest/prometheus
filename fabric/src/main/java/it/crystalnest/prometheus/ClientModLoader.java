@@ -4,9 +4,9 @@ import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.api.client.FireClientManager;
 import it.crystalnest.prometheus.network.handler.FirePacketHandler;
-import it.crystalnest.prometheus.network.packet.RegisterFirePacket;
-import it.crystalnest.prometheus.network.packet.UnregisterFirePacket;
+import it.crystalnest.prometheus.network.packet.DataDrivenFiresPacket;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.minecraft.client.particle.FlameParticle;
@@ -32,7 +32,7 @@ public final class ClientModLoader implements ClientModInitializer {
       .filter(flame -> flame != null && flame != ParticleTypes.FLAME)
       .distinct()
       .forEach(flame -> ParticleProviderRegistry.getInstance().register(flame, FlameParticle.Provider::new));
-    ClientPlayNetworking.registerGlobalReceiver(RegisterFirePacket.TYPE, (packet, context) -> FirePacketHandler.handle(packet));
-    ClientPlayNetworking.registerGlobalReceiver(UnregisterFirePacket.TYPE, (packet, context) -> FirePacketHandler.handle(packet));
+    ClientPlayNetworking.registerGlobalReceiver(DataDrivenFiresPacket.TYPE, (packet, context) -> FirePacketHandler.handle(packet, context.player().connection.getConnection().isMemoryConnection()));
+    ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> FirePacketHandler.disconnect(listener.getConnection().isMemoryConnection()));
   }
 }

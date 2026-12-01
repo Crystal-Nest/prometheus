@@ -2,8 +2,9 @@ package it.crystalnest.prometheus.network.handler;
 
 import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.api.client.FireClientManager;
-import it.crystalnest.prometheus.network.packet.RegisterFirePacket;
-import it.crystalnest.prometheus.network.packet.UnregisterFirePacket;
+import it.crystalnest.prometheus.network.packet.DataDrivenFiresPacket;
+
+import java.util.List;
 
 /**
  * Handler for fire packets.
@@ -12,25 +13,24 @@ public final class FirePacketHandler {
   private FirePacketHandler() {}
 
   /**
-   * Handles a {@link RegisterFirePacket}.
+   * Applies a data-driven fire snapshot. The integrated client reads the server's shared definitions.
    *
-   * @param packet {@link RegisterFirePacket}.
+   * @param packet data-driven definitions.
+   * @param local whether this connection belongs to the integrated server.
    */
-  public static void handle(RegisterFirePacket packet) {
-    // Fire will already be registered with FireManager if in single-player.
-    if (!FireManager.isRegisteredType(packet.fire().getFireType())) {
-      FireManager.registerFire(packet.fire());
-    }
-    FireClientManager.registerFire(packet.fire());
+  public static void handle(DataDrivenFiresPacket packet, boolean local) {
+    FireClientManager.replaceDataDrivenFires(local ? FireManager.getDataDrivenFires() : FireManager.replaceDataDrivenFires(packet.fires()));
   }
 
   /**
-   * Handles an {@link UnregisterFirePacket}.
+   * Clears the data-driven fire state owned by the departing client.
    *
-   * @param packet {@link UnregisterFirePacket}.
+   * @param local whether this connection belongs to the integrated server.
    */
-  public static void handle(UnregisterFirePacket packet) {
-    FireManager.unregisterFire(packet.fireType());
-    FireClientManager.unregisterFire(packet.fireType());
+  public static void disconnect(boolean local) {
+    if (!local) {
+      FireManager.replaceDataDrivenFires(List.of());
+    }
+    FireClientManager.replaceDataDrivenFires(List.of());
   }
 }

@@ -12,8 +12,10 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -24,6 +26,11 @@ public final class FireClientManager {
    * {@link ConcurrentHashMap} of all registered {@link FireClient Fires}.
    */
   private static final ConcurrentHashMap<Identifier, FireClient> FIRES = new ConcurrentHashMap<>();
+
+  /**
+   * Render entries to replace when the data-driven fire snapshot changes.
+   */
+  private static final Set<Identifier> dataDrivenFireTypes = new HashSet<>();
 
   /**
    * Vanilla visuals used when no client entry matches the requested fire type.
@@ -85,17 +92,19 @@ public final class FireClientManager {
   }
 
   /**
-   * Unregisters the specified fire.<br>
-   * Internally use only, do not use elsewhere!
+   * Replaces the render entries supplied by the applied data-driven definitions.
    *
-   * @param fireType fire type.
-   * @return whether the fire was previously registered.
+   * @param fires accepted data-driven definitions.
    */
-  @Nullable
   @ApiStatus.Internal
-  @SuppressWarnings("UnusedReturnValue")
-  public static synchronized FireClient unregisterFire(Identifier fireType) {
-    return FIRES.remove(fireType);
+  public static synchronized void replaceDataDrivenFires(List<Fire> fires) {
+    dataDrivenFireTypes.forEach(FIRES::remove);
+    dataDrivenFireTypes.clear();
+    for (Fire fire : fires) {
+      if (registerFire(fire) != null) {
+        dataDrivenFireTypes.add(fire.getFireType());
+      }
+    }
   }
 
   /**

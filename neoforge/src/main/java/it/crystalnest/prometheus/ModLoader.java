@@ -1,5 +1,6 @@
 package it.crystalnest.prometheus;
 
+import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.attachment.AttachmentRegistry;
 import it.crystalnest.prometheus.handler.FireResourceReloadListener;
 import net.minecraft.resources.Identifier;
@@ -8,7 +9,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.jetbrains.annotations.ApiStatus;
+
+import java.util.List;
 
 /**
  * Mod loader.
@@ -48,5 +52,6 @@ public final class ModLoader {
   private static void registerResourceLoader() {
     NeoForge.EVENT_BUS.addListener((AddServerReloadListenersEvent event) -> event.addListener(Identifier.fromNamespaceAndPath(Constants.MOD_ID, Constants.DDFIRES), new FireResourceReloadListener()));
     NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> FireResourceReloadListener.handle(event.getPlayer()));
+    NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> FireManager.replaceDataDrivenFires(List.of()));
   }
 }

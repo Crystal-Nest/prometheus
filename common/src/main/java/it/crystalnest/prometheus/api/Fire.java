@@ -2,6 +2,7 @@ package it.crystalnest.prometheus.api;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import io.netty.buffer.ByteBuf;
 import it.crystalnest.cobweb.api.registry.CobwebEntry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleType;
@@ -9,6 +10,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -38,7 +40,12 @@ import java.util.function.Predicate;
  */
 public final class Fire {
   /**
-   * Fire {@link StreamCodec}.
+   * Codec for ordered component IDs and outgoing spread targets.
+   */
+  private static final StreamCodec<ByteBuf, List<Identifier>> ID_LIST_CODEC = Identifier.STREAM_CODEC.apply(ByteBufCodecs.list());
+
+  /**
+   * Codec for the fire settings and ordered source and campfire IDs synchronized to clients.
    */
   public static final StreamCodec<FriendlyByteBuf, Fire> STREAM_CODEC = new StreamCodec<>() {
     @Override
@@ -47,16 +54,13 @@ public final class Fire {
       buffer.writeFloat(fire.getDamage());
       buffer.writeBoolean(fire.invertHealAndHarm());
       buffer.writeEnum(fire.lifetime());
-      @Nullable Identifier source = fire.getComponent(Component.SOURCE_BLOCK);
-      buffer.writeBoolean(source != null);
-      if (source != null) {
-        buffer.writeIdentifier(source);
-      }
-      @Nullable Identifier campfire = fire.getComponent(Component.CAMPFIRE_BLOCK);
-      buffer.writeBoolean(campfire != null);
-      if (campfire != null) {
-        buffer.writeIdentifier(campfire);
-      }
+      Spread spread = fire.spread();
+      buffer.writeBoolean(spread.toTypes().isPresent());
+      spread.toTypes().ifPresent(types -> ID_LIST_CODEC.encode(buffer, List.copyOf(types)));
+      buffer.writeBoolean(spread.fromVanilla());
+      buffer.writeBoolean(spread.fromCustom());
+      ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.SOURCE_BLOCK));
+      ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.CAMPFIRE_BLOCK));
     }
 
     @NotNull
@@ -65,18 +69,11 @@ public final class Fire {
       Builder builder = FireManager.fireBuilder(buffer.readIdentifier())
         .setDamage(buffer.readFloat())
         .setInvertHealAndHarm(buffer.readBoolean())
-        .setLifetime(buffer.readEnum(Lifetime.class))
-        .removeComponents(Component.CAMPFIRE_ITEM, Component.LANTERN_BLOCK, Component.LANTERN_ITEM, Component.TORCH_BLOCK, Component.TORCH_ITEM, Component.WALL_TORCH_BLOCK, Component.FLAME_PARTICLE);
-      if (buffer.readBoolean()) {
-        builder.setComponent(Component.SOURCE_BLOCK, buffer.readIdentifier());
-      } else {
-        builder.removeComponent(Component.SOURCE_BLOCK);
-      }
-      if (buffer.readBoolean()) {
-        builder.setComponent(Component.CAMPFIRE_BLOCK, buffer.readIdentifier());
-      } else {
-        builder.removeComponent(Component.CAMPFIRE_BLOCK);
-      }
+        .setLifetime(buffer.readEnum(Lifetime.class));
+      Optional<Set<Identifier>> toTypes = buffer.readBoolean() ? Optional.of(Set.copyOf(ID_LIST_CODEC.decode(buffer))) : Optional.empty();
+      builder.setSpread(new Spread(toTypes, buffer.readBoolean(), buffer.readBoolean()));
+      builder.setComponent(Component.SOURCE_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
+      builder.setComponent(Component.CAMPFIRE_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
       return builder.build();
     }
   };

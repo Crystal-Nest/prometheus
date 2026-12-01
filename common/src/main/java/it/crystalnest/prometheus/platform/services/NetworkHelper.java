@@ -1,9 +1,10 @@
 package it.crystalnest.prometheus.platform.services;
 
 import it.crystalnest.prometheus.api.Fire;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Networking helper.
@@ -15,18 +16,10 @@ public interface NetworkHelper {
   void register();
 
   /**
-   * Send a fire register packet to the given player.
+   * Sends the applied data-driven fire snapshot.
    *
-   * @param player player to send the packet to.
-   * @param fire fire data.
+   * @param player receiving player, or {@code null} to broadcast on loaders that sync in bulk.
+   * @param fires applied data-driven fire definitions.
    */
-  void sendToClient(@Nullable ServerPlayer player, Fire fire);
-
-  /**
-   * Send a fire unregister packet to the given player.
-   *
-   * @param player player to send the packet to.
-   * @param fireType fire reference.
-   */
-  void sendToClient(@Nullable ServerPlayer player, Identifier fireType);
+  void sendToClient(@Nullable ServerPlayer player, List<Fire> fires);
 }

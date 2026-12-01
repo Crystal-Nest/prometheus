@@ -3,8 +3,8 @@ package it.crystalnest.prometheus.handler;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import it.crystalnest.prometheus.Constants;
 import it.crystalnest.cobweb.api.platform.PlatformQueries;
+import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
 import it.crystalnest.prometheus.platform.Services;
@@ -27,16 +27,6 @@ import java.util.function.Function;
  * Resource reload listener for syncing ddfires.
  */
 public final class FireResourceReloadListener extends SimpleJsonResourceReloadListener<FireResourceReloadListener.DDFires> {
-  /**
-   * Current ddfires to unregister (previous registered ddfires).
-   */
-  private static final ArrayList<Identifier> ddfiresUnregister = new ArrayList<>();
-
-  /**
-   * Current registered ddfires.
-   */
-  private static final ArrayList<Identifier> ddfiresRegister = new ArrayList<>();
-
   public FireResourceReloadListener() {
     super(DDFires.CODEC, FileToIdConverter.json("fires"));
   }
@@ -47,45 +37,13 @@ public final class FireResourceReloadListener extends SimpleJsonResourceReloadLi
    * @param player {@link ServerPlayer} to which the data is being sent.
    */
   public static void handle(@Nullable ServerPlayer player) {
-    for (Identifier fireType : ddfiresUnregister) {
-      Services.NETWORK.sendToClient(player, fireType);
-    }
-    for (Identifier fireType : ddfiresRegister) {
-      Services.NETWORK.sendToClient(player, FireManager.getFire(fireType));
-    }
-  }
-
-  /**
-   * Unregisters all DDFires.
-   */
-  private static void unregisterFires() {
-    for (Identifier fireType : ddfiresRegister) {
-      if (FireManager.unregisterFire(fireType) != null) {
-        ddfiresUnregister.add(fireType);
-      }
-    }
-    ddfiresRegister.clear();
-  }
-
-  /**
-   * Registers a DDFire.
-   *
-   * @param fireType fire type.
-   * @param fire fire.
-   */
-  private static void registerFire(Identifier fireType, Fire fire) {
-    if (FireManager.registerFire(fire) != null) {
-      ddfiresRegister.add(fireType);
-    } else {
-      Constants.LOGGER.error("Unable to register ddfire [{}].", fireType);
-    }
+    Services.NETWORK.sendToClient(player, FireManager.getDataDrivenFires());
   }
 
   @Override
-  protected void apply(@NotNull Map<Identifier, DDFires> IdentifierDDFiresMap, @NotNull ResourceManager resourceManager, @NotNull ProfilerFiller profilerFiller) {
-    unregisterFires();
-    for (final Map.Entry<Identifier, DDFires> entry : IdentifierDDFiresMap.entrySet()) {
-      DDFires fires = entry.getValue();
+  protected void apply(@NotNull Map<Identifier, DDFires> resources, @NotNull ResourceManager resourceManager, @NotNull ProfilerFiller profilerFiller) {
+    List<Fire> definitions = new ArrayList<>();
+    for (DDFires fires : resources.values()) {
       if (PlatformQueries.isModLoaded(fires.mod)) {
         for (DDFire fire : fires.fires) {
           Identifier fireType = Identifier.fromNamespaceAndPath(fires.mod, fire.fire);
@@ -98,12 +56,13 @@ public final class FireResourceReloadListener extends SimpleJsonResourceReloadLi
           removeOrSet(builder, fire.lanterns, Fire.Component.LANTERN_BLOCK);
           removeOrSet(builder, fire.torches, Fire.Component.TORCH_BLOCK);
           removeOrSet(builder, fire.wallTorches, Fire.Component.WALL_TORCH_BLOCK);
-          registerFire(fireType, builder.build());
+          definitions.add(builder.build());
         }
       } else {
         Constants.LOGGER.warn("Registering of ddfires for [{}] is canceled: {} is not loaded.", fires.mod, fires.mod);
       }
     }
+    FireManager.replaceDataDrivenFires(definitions);
   }
 
   /**
