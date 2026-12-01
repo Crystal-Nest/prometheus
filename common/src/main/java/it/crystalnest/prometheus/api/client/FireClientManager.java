@@ -25,6 +25,11 @@ public final class FireClientManager {
    */
   private static final ConcurrentHashMap<Identifier, FireClient> FIRES = new ConcurrentHashMap<>();
 
+  /**
+   * Vanilla visuals used when no client entry matches the requested fire type.
+   */
+  private static final FireClient DEFAULT_FIRE = new FireClient(FireManager.DEFAULT_FIRE_TYPE);
+
   private FireClientManager() {}
 
   /**
@@ -94,52 +99,52 @@ public final class FireClientManager {
   }
 
   /**
-   * Returns the {@link FireClient#spriteId0} of the {@link FireClient} registered with the given {@code fireType}.<br>
-   * Returns {@link ModelBakery#FIRE_0} if no {@link FireClient} was registered with the given {@code fireType}.
+   * Resolves the sprite pair from the client registry.
    *
-   * @param fireType fire type.
-   * @return the {@link FireClient#spriteId0} of the {@link FireClient}.
+   * @param fireType fire type, or {@code null} to use the vanilla pair.
+   * @return the matching client fire, or the vanilla fire if no client entry matches.
+   */
+  public static FireClient getFire(@Nullable Identifier fireType) {
+    return fireType == null ? DEFAULT_FIRE : FIRES.getOrDefault(fireType, DEFAULT_FIRE);
+  }
+
+  /**
+   * Returns the first sprite ID for the requested client fire.
+   *
+   * @param fireType fire type, or {@code null} to use the vanilla sprite ID.
+   * @return the first sprite ID, or {@link ModelBakery#FIRE_0} if no client entry matches.
    */
   public static SpriteId getSpriteId0(Identifier fireType) {
-    if (FireManager.isRegisteredType(fireType) && FIRES.containsKey(fireType)) {
-      return FIRES.get(fireType).getSpriteId0();
-    }
-    return ModelBakery.FIRE_0;
+    return getFire(fireType).getSpriteId0();
   }
 
   /**
-   * Returns the {@link FireClient#spriteId1} of the {@link FireClient} registered with the given {@code fireType}.<br>
-   * Returns {@link ModelBakery#FIRE_1} if no {@link FireClient} was registered with the given {@code fireType}.
+   * Returns the second sprite ID for the requested client fire.
    *
-   * @param fireType fire type.
-   * @return the {@link FireClient#spriteId1} of the {@link FireClient}.
+   * @param fireType fire type, or {@code null} to use the vanilla sprite ID.
+   * @return the second sprite ID, or {@link ModelBakery#FIRE_1} if no client entry matches.
    */
   public static SpriteId getSpriteId1(Identifier fireType) {
-    if (FireManager.isRegisteredType(fireType) && FIRES.containsKey(fireType)) {
-      return FIRES.get(fireType).getSpriteId1();
-    }
-    return ModelBakery.FIRE_1;
+    return getFire(fireType).getSpriteId1();
   }
 
   /**
-   * Returns the sprite 0 of the {@link FireClient} registered with the given {@code fireType}.<br>
-   * Returns {@link ModelBakery#FIRE_0} sprite if no {@link FireClient} was registered with the given {@code fireType}.
+   * Resolves the first fire sprite from the active atlas.
    *
-   * @param fireType fire type.
-   * @return the sprite 0 of the {@link FireClient}.
+   * @param fireType fire type, or {@code null} to use the vanilla sprite.
+   * @return the first sprite for the client fire, or the sprite for {@link ModelBakery#FIRE_0} if no client entry matches.
    */
   public static TextureAtlasSprite getSprite0(Identifier fireType) {
-    return Minecraft.getInstance().getAtlasManager().get(FireManager.isRegisteredType(fireType) && FIRES.containsKey(fireType) ? FIRES.get(fireType).getSpriteId0() : ModelBakery.FIRE_0);
+    return Minecraft.getInstance().getAtlasManager().get(getSpriteId0(fireType));
   }
 
   /**
-   * Returns the sprite 1 of the {@link FireClient} registered with the given {@code fireType}.<br>
-   * Returns {@link ModelBakery#FIRE_1} sprite if no {@link FireClient} was registered with the given {@code fireType}.
+   * Resolves the second fire sprite from the active atlas.
    *
-   * @param fireType fire type.
-   * @return the sprite 1 of the {@link FireClient} registered with the given {@code fireType}.
+   * @param fireType fire type, or {@code null} to use the vanilla sprite.
+   * @return the second sprite for the client fire, or the sprite for {@link ModelBakery#FIRE_1} if no client entry matches.
    */
   public static TextureAtlasSprite getSprite1(Identifier fireType) {
-    return Minecraft.getInstance().getAtlasManager().get(FireManager.isRegisteredType(fireType) && FIRES.containsKey(fireType) ? FIRES.get(fireType).getSpriteId1() : ModelBakery.FIRE_1);
+    return Minecraft.getInstance().getAtlasManager().get(getSpriteId1(fireType));
   }
 }

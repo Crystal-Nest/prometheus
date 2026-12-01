@@ -43,13 +43,13 @@ public final class FirePlacement {
       Identifier type = typed.getFireType();
       Fire origin = FireManager.getFire(type);
       if (origin.getFireType().equals(type) && origin.getComponentList(Fire.Component.SOURCE_BLOCK).contains(BuiltInRegistries.BLOCK.getKey(source))) {
-        Optional<Set<Identifier>> outgoingTypes = origin.spread().toTypes();
+        Set<Identifier> outgoingTypes = origin.spread().toTypes().orElse(null);
         boolean vanilla = FireManager.DEFAULT_FIRE_TYPE.equals(type);
         boolean raining = level.isRainingAt(pos) || originalFuel == null && (level.isRainingAt(pos.north()) || level.isRainingAt(pos.south()) || level.isRainingAt(pos.east()) || level.isRainingAt(pos.west()));
         for (Fire candidate : FireManager.getFires()) {
           Identifier candidateType = candidate.getFireType();
           if (!type.equals(candidateType)) {
-            boolean outgoing = vanilla || outgoingTypes.map(types -> types.contains(candidateType)).orElse(true);
+            boolean outgoing = vanilla || outgoingTypes == null || outgoingTypes.contains(candidateType);
             if (source instanceof VariantFireBlock variant ? variant.acceptsOutgoingSpread(candidate, outgoing) : outgoing) {
               BlockState state = findResult(origin, candidate, level, pos, age, raining);
               if (state != null) {

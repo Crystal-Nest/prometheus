@@ -9,6 +9,7 @@ import it.crystalnest.prometheus.api.block.VariantCampfireBlock;
 import it.crystalnest.prometheus.api.block.entity.VariantCampfireBlockEntity;
 import it.crystalnest.prometheus.api.type.FireTypeChanger;
 import it.crystalnest.prometheus.api.type.FireTyped;
+import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -36,6 +37,8 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -97,6 +100,11 @@ public final class FireManager {
   private static volatile Map<Identifier, Fire> fires = Map.of();
 
   /**
+   * Reverse component lookup results for a particular fire registry snapshot.
+   */
+  private static volatile FireTypeCache fireTypeCache = new FireTypeCache(fires);
+
+  /**
    * Default {@link DynamicBlockEntityType} for custom campfires.
    */
   @ApiStatus.Internal
@@ -132,11 +140,25 @@ public final class FireManager {
     }
     LOADED = true;
     registerFire(DEFAULT_FIRE);
-    variantCampfireEntityType = CobwebRegistry.of(Registries.BLOCK_ENTITY_TYPE, Constants.MOD_ID).register(
-      "custom_campfire",
-      () -> DynamicBlockEntityType.of(VariantCampfireBlockEntity::new, state -> FireManager.getComponentList(Fire.Component.CAMPFIRE_BLOCK).stream().filter(VariantCampfireBlock.class::isInstance).toList().contains(state.getBlock()))
-    );
+    variantCampfireEntityType = CobwebRegistry.of(Registries.BLOCK_ENTITY_TYPE, Constants.MOD_ID).register("custom_campfire", () -> DynamicBlockEntityType.of(VariantCampfireBlockEntity::new, FireManager::supportsVariantCampfireEntity));
     FireRegistrar.load();
+  }
+
+  /**
+   * Checks whether a variant campfire is the first campfire component in a registered definition.
+   *
+   * @param state proposed campfire state.
+   * @return whether the shared campfire block entity supports the state.
+   */
+  private static boolean supportsVariantCampfireEntity(BlockState state) {
+    if (state.getBlock() instanceof VariantCampfireBlock campfire) {
+      for (Fire fire : fires.values()) {
+        if (Fire.Component.CAMPFIRE_BLOCK.getValue(fire) == campfire) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -179,7 +201,7 @@ public final class FireManager {
       Fire.Component.WALL_TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
       Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
       registered.put(type, fire);
-      fires = Collections.unmodifiableMap(registered);
+      updateFires(registered);
     }
     if (previous == null || previous == fire) {
       Constants.LOGGER.debug("Successfully registered Fire [{}]", fire);
@@ -243,10 +265,22 @@ public final class FireManager {
     if (!DEFAULT_FIRE_TYPE.equals(fireType) && fires.containsKey(fireType)) {
       Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
       Fire removed = registered.remove(fireType);
-      fires = Collections.unmodifiableMap(registered);
+      updateFires(registered);
       return removed;
     }
     return null;
+  }
+
+  /**
+   * Publishes updated definitions and invalidates cached component lookups.
+   * Publishes the cache first so readers of the new definitions can see its cache.
+   *
+   * @param registered ordered definitions owned by the new snapshot.
+   */
+  private static void updateFires(Map<Identifier, Fire> registered) {
+    Map<Identifier, Fire> definitions = Collections.unmodifiableMap(registered);
+    fireTypeCache = new FireTypeCache(definitions);
+    fires = definitions;
   }
 
   /**
@@ -652,7 +686,44 @@ public final class FireManager {
    * @return the object's fire type.
    */
   public static <R, T extends R> Identifier getFireType(Fire.Component<R, T> component, T object) {
-    return FireManager.getFireTypes().stream().filter(type -> FireManager.getComponentList(type, component).contains(object)).findFirst().orElse(DEFAULT_FIRE_TYPE);
+    // Capture both references once so a concurrent reload cannot cache a result against the wrong definitions.
+    Map<Identifier, Fire> definitions = fires;
+    FireTypeCache cache = fireTypeCache;
+    ConcurrentMap<Object, Identifier> types = null;
+    if (cache.definitions() == definitions && object != null) {
+      types = cache.results().computeIfAbsent(component, ignored -> new ConcurrentHashMap<>());
+      Identifier cached = types.get(object);
+      if (cached != null) {
+        return cached;
+      }
+    }
+    Registry<R> registry = component.getRegistry();
+    if (types != null && registry.getResourceKey(object).isPresent()) {
+      return types.computeIfAbsent(object, ignored -> findFireType(definitions.values(), component, registry, object));
+    }
+    return findFireType(definitions.values(), component, registry, object);
+  }
+
+  /**
+   * Finds the first definition listing the specified component value.
+   *
+   * @param definitions ordered definitions from the current registry snapshot.
+   * @param component component to look up.
+   * @param registry native registry that resolves the component IDs.
+   * @param object requested component value.
+   * @param <R> object registry.
+   * @param <T> object type.
+   * @return the first matching fire type or {@link #DEFAULT_FIRE_TYPE} when no definition matches.
+   */
+  private static <R, T extends R> Identifier findFireType(Iterable<Fire> definitions, Fire.Component<R, T> component, Registry<R> registry, T object) {
+    for (Fire fire : definitions) {
+      for (Identifier id : fire.getComponentList(component)) {
+        if (Objects.equals(object, registry.getOptional(id).orElse(null))) {
+          return fire.getFireType();
+        }
+      }
+    }
+    return DEFAULT_FIRE_TYPE;
   }
 
   /**
@@ -725,7 +796,7 @@ public final class FireManager {
   @ApiStatus.Internal
   public static boolean affect(Entity entity, Identifier fireType, BiFunction<Fire, Entity, DamageSource> damageSourceGetter, QuadriFunction<Entity, ServerLevel, DamageSource, Float, Boolean> hurtFunction) {
     ((FireTypeChanger) entity).setFireType(ensure(fireType));
-    return affect(entity, getDamageSource(entity, fireType, damageSourceGetter), FireManager.getProperty(fireType, Fire::getDamage), FireManager.getProperty(fireType, Fire::invertHealAndHarm), hurtFunction);
+    return affect(entity, getDamageSource(entity, fireType, damageSourceGetter), getProperty(fireType, Fire::getDamage), getProperty(fireType, Fire::invertHealAndHarm), hurtFunction);
   }
 
   /**
@@ -741,7 +812,7 @@ public final class FireManager {
    * @return whether the {@code entity} was hurt.
    */
   private static boolean affect(Entity entity, DamageSource damageSource, float damage, boolean invertHealAndHarm, QuadriFunction<Entity, ServerLevel, DamageSource, Float, Boolean> hurtFunction) {
-    Predicate<Entity> behavior = FireManager.getProperty(((FireTyped) entity).getFireType(), Fire::getBehavior);
+    Predicate<Entity> behavior = getProperty(((FireTyped) entity).getFireType(), Fire::getBehavior);
     if (entity.level() instanceof ServerLevel level && behavior.test(entity) && Float.compare(damage, 0) != 0) {
       if (damage > 0) {
         if (entity instanceof LivingEntity livingEntity) {
@@ -782,7 +853,7 @@ public final class FireManager {
    * @return fire light property.
    */
   public static int light(Identifier fireType) {
-    return FireManager.getProperty(fireType, Fire::getLight);
+    return getProperty(fireType, Fire::getLight);
   }
 
   /**
@@ -792,6 +863,21 @@ public final class FireManager {
    * @return fire light property.
    */
   public static ToIntFunction<BlockState> lightLevel(Identifier fireType) {
-    return state -> FireManager.light(fireType);
+    return state -> light(fireType);
+  }
+
+  /**
+   * Cached reverse component lookups associated with one registry snapshot.
+   *
+   * @param definitions the registry snapshot from which results are computed.
+   * @param results cached associations by component and registered value.
+   */
+  private record FireTypeCache(Map<Identifier, Fire> definitions, ConcurrentMap<Fire.Component<?, ?>, ConcurrentMap<Object, Identifier>> results) {
+    /**
+     * @param definitions the registry snapshot for the new cache.
+     */
+    private FireTypeCache(Map<Identifier, Fire> definitions) {
+      this(definitions, new ConcurrentHashMap<>());
+    }
   }
 }

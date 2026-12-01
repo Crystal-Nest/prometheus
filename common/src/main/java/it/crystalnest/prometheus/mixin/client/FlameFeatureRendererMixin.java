@@ -4,8 +4,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.crystalnest.prometheus.api.FireManager;
+import it.crystalnest.prometheus.api.client.FireClient;
 import it.crystalnest.prometheus.api.client.FireClientManager;
 import it.crystalnest.prometheus.api.type.FireTyped;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.feature.FlameFeatureRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -31,8 +33,10 @@ public abstract class FlameFeatureRendererMixin {
   private void wrapPrepare(FlameFeatureRenderer instance, FlameFeatureRenderer.Submit submit, VertexConsumer buffer, TextureAtlasSprite sprite0, TextureAtlasSprite sprite1, Operation<Void> original) {
     Identifier fireType = ((FireTyped) submit.entityRenderState()).getFireType();
     if (FireManager.isRegisteredType(fireType)) {
-      sprite0 = FireClientManager.getSprite0(fireType);
-      sprite1 = FireClientManager.getSprite1(fireType);
+      FireClient fire = FireClientManager.getFire(fireType);
+      var atlas = Minecraft.getInstance().getAtlasManager();
+      sprite0 = atlas.get(fire.getSpriteId0());
+      sprite1 = atlas.get(fire.getSpriteId1());
     }
     original.call(instance, submit, buffer, sprite0, sprite1);
   }
