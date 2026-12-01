@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import it.crystalnest.prometheus.api.block.source.FirePlacement;
-import it.crystalnest.prometheus.api.block.source.FirePlacement.SpreadTarget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -81,7 +80,7 @@ public abstract class FireBlockMixin {
   @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/FireBlock;getStateWithAge(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/block/state/BlockState;"))
   private BlockState wrapGetStateWithAgeInTick(FireBlock instance, LevelReader level, BlockPos pos, int age, Operation<BlockState> original) {
     if (instance == Blocks.FIRE && level instanceof Level world) {
-      return FirePlacement.findSpreadResult(instance, world, pos, age, SpreadTarget.EMPTY_SPACE).orElse(Blocks.AIR.defaultBlockState());
+      return FirePlacement.findSpreadResult(instance, world, pos, age, null).orElse(Blocks.AIR.defaultBlockState());
     }
     return original.call(instance, level, pos, age);
   }
@@ -101,7 +100,7 @@ public abstract class FireBlockMixin {
   @WrapOperation(method = "checkBurnOut", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/FireBlock;getStateWithAge(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/block/state/BlockState;"))
   private BlockState wrapGetStateWithAgeInCheckBurnOut(FireBlock instance, LevelReader level, BlockPos pos, int age, Operation<BlockState> original, @Local(name = "oldState") BlockState oldState) {
     if (instance == Blocks.FIRE && level instanceof Level world) {
-      return FirePlacement.findSpreadResult(instance, world, pos, age, SpreadTarget.fuelReplacement(oldState)).orElse(Blocks.AIR.defaultBlockState());
+      return FirePlacement.findSpreadResult(instance, world, pos, age, oldState).orElse(Blocks.AIR.defaultBlockState());
     }
     return original.call(instance, level, pos, age);
   }

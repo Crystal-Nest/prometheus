@@ -12,25 +12,44 @@ import java.util.function.Predicate;
  *
  * @param mode support and propagation mode.
  * @param base required tag of blocks that can support the source.
- * @param fuelFilter predicate restricting which flammable block states may be consumed.
+ * @param fuelFilter predicate restricting which fuel states may be consumed.
+ * @param fuelTargets adjacent positions considered for fuel consumption.
  */
-public record FireSourceSettings(Mode mode, TagKey<Block> base, Predicate<BlockState> fuelFilter) {
+public record FireSourceSettings(Mode mode, TagKey<Block> base, Predicate<BlockState> fuelFilter, FuelTargets fuelTargets) {
   /**
    * @param mode support and propagation mode.
    * @param base required tag of blocks that can support the source.
-   * @param consumeFuel whether to allow native fuel consumption.
+   * @param consumeFuel whether to allow fuel consumption.
    */
-  public FireSourceSettings(Mode mode, TagKey<Block> base, boolean consumeFuel) {
-    this(mode, base, fuel -> consumeFuel);
+  public FireSourceSettings(Mode mode, TagKey<Block> base, boolean consumeFuel, FuelTargets fuelTargets) {
+    this(mode, base, fuel -> consumeFuel, fuelTargets);
   }
 
   /**
    * @param mode support and propagation mode.
    * @param base required tag of blocks that can support the source.
-   * @param fuelTag tag restricting which native fuel blocks may be consumed.
+   * @param consumeFuel whether to allow fuel consumption.
+   */
+  public FireSourceSettings(Mode mode, TagKey<Block> base, boolean consumeFuel) {
+    this(mode, base, consumeFuel, FuelTargets.ALL_ADJACENT);
+  }
+
+  /**
+   * @param mode support and propagation mode.
+   * @param base required tag of blocks that can support the source.
+   * @param fuelTag tag restricting which fuel blocks may be consumed.
+   */
+  public FireSourceSettings(Mode mode, TagKey<Block> base, TagKey<Block> fuelTag, FuelTargets fuelTargets) {
+    this(mode, base, fuel -> fuel.is(fuelTag), fuelTargets);
+  }
+
+  /**
+   * @param mode support and propagation mode.
+   * @param base required tag of blocks that can support the source.
+   * @param fuelTag tag restricting which fuel blocks may be consumed.
    */
   public FireSourceSettings(Mode mode, TagKey<Block> base, TagKey<Block> fuelTag) {
-    this(mode, base, fuel -> fuel.is(fuelTag));
+    this(mode, base, fuelTag, FuelTargets.ALL_ADJACENT);
   }
 
   /**
@@ -76,8 +95,22 @@ public record FireSourceSettings(Mode mode, TagKey<Block> base, Predicate<BlockS
      */
     ANCHORED_ALL,
     /**
-     * Checks all support directions and runs native propagation.
+     * Checks all support directions and can create new flames.
      */
     SPREADING
+  }
+
+  /**
+   * Selects which adjacent faces can receive fuel consumption attempts.
+   */
+  public enum FuelTargets {
+    /**
+     * Considers all six adjacent blocks.
+     */
+    ALL_ADJACENT,
+    /**
+     * Considers each adjacent block that can support the source.
+     */
+    SUPPORT_ONLY
   }
 }

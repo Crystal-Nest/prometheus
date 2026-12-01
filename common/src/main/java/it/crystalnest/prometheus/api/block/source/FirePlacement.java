@@ -18,7 +18,6 @@ import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,23 +35,23 @@ public final class FirePlacement {
    * @param level level containing the destination.
    * @param pos prospective flame position.
    * @param age result age, clamped to the native fire range when supported.
-   * @param target empty-space ignition or the original fuel state before any callback.
+   * @param originalFuel fuel state before any callback, or {@code null} for ordinary empty-space ignition.
    * @return the selected source block state, or empty if no source qualifies.
    */
-  public static Optional<BlockState> findSpreadResult(BaseFireBlock source, Level level, BlockPos pos, int age, SpreadTarget target) {
-    if (source instanceof FireTyped typed && acceptsTarget(source, level.getBlockState(pos), target)) {
+  public static Optional<BlockState> findSpreadResult(BaseFireBlock source, Level level, BlockPos pos, int age, @Nullable BlockState originalFuel) {
+    if (source instanceof FireTyped typed && acceptsTarget(source, level.getBlockState(pos), originalFuel)) {
       Identifier type = typed.getFireType();
       Fire origin = FireManager.getFire(type);
       if (origin.getFireType().equals(type) && origin.getComponentList(Fire.Component.SOURCE_BLOCK).contains(BuiltInRegistries.BLOCK.getKey(source))) {
         Optional<Set<Identifier>> outgoingTypes = origin.spread().toTypes();
         boolean vanilla = FireManager.DEFAULT_FIRE_TYPE.equals(type);
-        boolean raining = level.isRainingAt(pos) || target.fuel() == null && (level.isRainingAt(pos.north()) || level.isRainingAt(pos.south()) || level.isRainingAt(pos.east()) || level.isRainingAt(pos.west()));
-        if (vanilla || outgoingTypes.map(types -> !types.isEmpty()).orElse(true)) {
-          for (Fire candidate : FireManager.getFires()) {
-            Identifier candidateType = candidate.getFireType();
-            boolean allowed = vanilla ? candidate.spread().fromVanilla() : candidate.spread().fromCustom() && outgoingTypes.map(types -> types.contains(candidateType)).orElse(true);
-            if (allowed && !type.equals(candidateType)) {
-              BlockState state = findResult(candidate, level, pos, age, raining);
+        boolean raining = level.isRainingAt(pos) || originalFuel == null && (level.isRainingAt(pos.north()) || level.isRainingAt(pos.south()) || level.isRainingAt(pos.east()) || level.isRainingAt(pos.west()));
+        for (Fire candidate : FireManager.getFires()) {
+          Identifier candidateType = candidate.getFireType();
+          if (!type.equals(candidateType)) {
+            boolean outgoing = vanilla || outgoingTypes.map(types -> types.contains(candidateType)).orElse(true);
+            if (source instanceof VariantFireBlock variant ? variant.acceptsOutgoingSpread(candidate, outgoing) : outgoing) {
+              BlockState state = findResult(origin, candidate, level, pos, age, raining);
               if (state != null) {
                 return Optional.of(state);
               }
@@ -60,7 +59,7 @@ public final class FirePlacement {
           }
         }
         BlockState ownSource = eligibleState(source, origin, level, pos, age, raining);
-        return Optional.ofNullable(ownSource == null ? findResult(origin, level, pos, age, raining) : ownSource);
+        return Optional.ofNullable(ownSource == null ? findResult(origin, origin, level, pos, age, raining) : ownSource);
       }
     }
     return Optional.empty();
@@ -71,17 +70,16 @@ public final class FirePlacement {
    *
    * @param source origin block.
    * @param current current destination state.
-   * @param target kind of spread and its original fuel, if any.
+   * @param originalFuel fuel state before any callback, or {@code null} for ordinary empty-space ignition.
    * @return whether the target can be considered for spread.
    */
-  private static boolean acceptsTarget(BaseFireBlock source, BlockState current, SpreadTarget target) {
+  private static boolean acceptsTarget(BaseFireBlock source, BlockState current, @Nullable BlockState originalFuel) {
     FireSourceSettings settings = source instanceof VariantFireBlock variant ? variant.settings() : null;
     if (current.getFluidState().isEmpty() && (settings == null || settings.mode() == FireSourceSettings.Mode.SPREADING)) {
-      BlockState fuel = target.fuel();
-      if (fuel == null) {
+      if (originalFuel == null) {
         return current.isAir();
       }
-      return canBeFuel(fuel) && (current == fuel || current.isAir()) && (settings == null || settings.mayConsume(fuel));
+      return canBeFuel(originalFuel) && (current == originalFuel || current.isAir()) && (settings == null || settings.mayConsume(originalFuel));
     }
     return false;
   }
@@ -123,8 +121,9 @@ public final class FirePlacement {
   }
 
   /**
-   * Finds an eligible source associated with the result fire.
+   * Finds an eligible source associated with the result fire and checks its incoming permission for cross-type spread.
    *
+   * @param origin fire making the spread attempt.
    * @param fire result fire.
    * @param level target level.
    * @param pos prospective flame position.
@@ -133,11 +132,16 @@ public final class FirePlacement {
    * @return an eligible state, or {@code null}.
    */
   @Nullable
-  private static BlockState findResult(Fire fire, LevelReader level, BlockPos pos, int age, boolean raining) {
+  private static BlockState findResult(Fire origin, Fire fire, LevelReader level, BlockPos pos, int age, boolean raining) {
+    boolean sameType = origin == fire;
+    boolean incoming = FireManager.DEFAULT_FIRE_TYPE.equals(origin.getFireType()) ? fire.spread().fromVanilla() : fire.spread().fromCustom();
     for (Identifier id : fire.getComponentList(Fire.Component.SOURCE_BLOCK)) {
-      BlockState state = eligibleState(BuiltInRegistries.BLOCK.getValue(id), fire, level, pos, age, raining);
-      if (state != null) {
-        return state;
+      Block block = BuiltInRegistries.BLOCK.getValue(id);
+      if (sameType || (block instanceof VariantFireBlock variant ? variant.acceptsIncomingSpread(origin, incoming) : incoming)) {
+        BlockState state = eligibleState(block, fire, level, pos, age, raining);
+        if (state != null) {
+          return state;
+        }
       }
     }
     return null;
@@ -160,27 +164,5 @@ public final class FirePlacement {
       return placementState(block, level, pos, age);
     }
     return null;
-  }
-
-  /**
-   * Describes the target of a spread attempt.
-   *
-   * @param fuel original fuel state for replacement, or {@code null} for empty-space ignition.
-   */
-  public record SpreadTarget(@Nullable BlockState fuel) {
-    /**
-     * Empty-space ignition.
-     */
-    public static final SpreadTarget EMPTY_SPACE = new SpreadTarget(null);
-
-    /**
-     * Creates a target for replacing fuel.
-     *
-     * @param fuel original fuel state taken before any callback.
-     * @return fuel replacement target.
-     */
-    public static SpreadTarget fuelReplacement(BlockState fuel) {
-      return new SpreadTarget(Objects.requireNonNull(fuel));
-    }
   }
 }
