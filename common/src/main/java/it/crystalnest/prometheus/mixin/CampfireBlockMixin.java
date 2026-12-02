@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.crystalnest.prometheus.api.Fire;
 import it.crystalnest.prometheus.api.FireManager;
-import it.crystalnest.prometheus.api.type.FireTypeChanger;
+import it.crystalnest.prometheus.api.type.FireTyped;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
@@ -15,28 +15,16 @@ import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.commons.lang3.function.TriFunction;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Injects into {@link CampfireBlock} to alter Fire behavior for consistency.
+ * Injects into {@link CampfireBlock} to resolve its fire type and apply fire-specific damage.
  */
 @Mixin(CampfireBlock.class)
-public abstract class CampfireBlockMixin implements FireTypeChanger {
-  /**
-   * Fire Type.
-   */
-  @Unique
-  private Identifier fireType;
-
+public abstract class CampfireBlockMixin implements FireTyped {
   @Override
   public Identifier getFireType() {
-    return fireType;
-  }
-
-  @Override
-  public void setFireType(Identifier fireType) {
-    this.fireType = fireType;
+    return FireManager.getFireType(Fire.Component.CAMPFIRE_BLOCK, (CampfireBlock) (Object) this);
   }
 
   /**

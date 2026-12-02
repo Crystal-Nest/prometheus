@@ -7,7 +7,21 @@ and this project adheres to [Crystal Nest Semantic Versioning](https://crystalne
 
 ## [Unreleased]
 
-- Nothing new.
+- **Fire sources**
+  - Added opt-in spreading for fire sources, with floor, wall, and ceiling support. Anchored sources can use floor-only or all-direction support.
+  - Added per-fire spread permissions and per-source fuel settings. Consumers can control which fires can ignite one another and which adjacent blocks can be consumed.
+  - Added placement helpers and hooks for custom aging, propagation, fuel recognition, and fuel replacement.
+  - Replaced `canRainDouse` with `Fire.Lifetime` to configure rain dousing and dry burnout. Rain can extinguish rain-sensitive variants even outside the fire spread radius.
+  - Fixed neighbor updates changing a placed fire's type or resetting its age. Fire sources declared by registry alias can spread normally.
+
+- **Fire API and data-driven fires**
+  - Renamed the `Custom*Block` classes and `CustomCampfireBlockEntity` to `Variant*`. Use `FireManager.getVariantCampfireEntityType()` for the shared campfire block entity type.
+  - Registered normal fire as `minecraft:fire`. It now appears in fire listings and remains the fallback for unknown fire IDs.
+  - Ordinary fire-related blocks resolve their type from the current component associations. Built-in vanilla associations take precedence, and Variant blocks keep their constructor-supplied type.
+  - Component list lookups return empty lists for missing associations.
+  - Batched data-driven fire reloads into one registry update. Clients receive the current snapshot, including ordered block associations, on join and reload. Fixed integrated-server synchronization and cleanup on disconnect.
+  - Data-driven fire associations accept a block ID or an ordered list. Omit a field or use an empty list to clear it. The special `remove` value has been removed.
+  - Variant standing and wall torches resolve their flame particle once on the first animation tick.
 
 ## [v1.2.5] - 2026/11/19
 

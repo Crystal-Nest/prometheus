@@ -27,13 +27,13 @@ public class VariantWallTorchBlock extends WallTorchBlock implements FireTyped {
   private final Identifier fireType;
 
   /**
-   * Particle type.
+   * Supplies the flame particle on the first animation tick.
    */
   private final Supplier<SimpleParticleType> type;
 
   /**
    * @param fireType fire type.
-   * @param type particle type.
+   * @param type particle supplier, resolved on the first animation tick.
    * @param properties block properties.
    */
   public VariantWallTorchBlock(Identifier fireType, Supplier<SimpleParticleType> type, Properties properties) {
@@ -42,7 +42,7 @@ public class VariantWallTorchBlock extends WallTorchBlock implements FireTyped {
 
   /**
    * @param fireType fire type.
-   * @param type particle type.
+   * @param type particle supplier, resolved on the first animation tick.
    * @param addDefaultProperties whether to add default block properties, including the fire type's light.
    * @param properties block properties.
    */
@@ -58,7 +58,7 @@ public class VariantWallTorchBlock extends WallTorchBlock implements FireTyped {
 
   /**
    * @param fireType fire type.
-   * @param type particle type.
+   * @param type particle supplier, resolved on the first animation tick.
    * @param addDefaultProperties whether to add default block properties, including the fire type's light.
    * @param properties block properties.
    */
@@ -107,7 +107,10 @@ public class VariantWallTorchBlock extends WallTorchBlock implements FireTyped {
 
   @Override
   public void animateTick(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull RandomSource random) {
-    flameParticle = type.get();
+    // noinspection ConstantValue
+    if (flameParticle == null) {
+      flameParticle = type.get();
+    }
     super.animateTick(state, level, pos, random);
   }
 

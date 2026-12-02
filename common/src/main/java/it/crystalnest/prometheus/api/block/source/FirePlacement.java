@@ -42,7 +42,7 @@ public final class FirePlacement {
     if (source instanceof FireTyped typed && acceptsTarget(source, level.getBlockState(pos), originalFuel)) {
       Identifier type = typed.getFireType();
       Fire origin = FireManager.getFire(type);
-      if (origin.getFireType().equals(type) && origin.getComponentList(Fire.Component.SOURCE_BLOCK).contains(BuiltInRegistries.BLOCK.getKey(source))) {
+      if (origin.getFireType().equals(type) && origin.getComponentList(Fire.Component.SOURCE_BLOCK).stream().anyMatch(id -> BuiltInRegistries.BLOCK.getValue(id) == source)) {
         Set<Identifier> outgoingTypes = origin.spread().toTypes().orElse(null);
         boolean vanilla = FireManager.DEFAULT_FIRE_TYPE.equals(type);
         boolean raining = level.isRainingAt(pos) || originalFuel == null && (level.isRainingAt(pos.north()) || level.isRainingAt(pos.south()) || level.isRainingAt(pos.east()) || level.isRainingAt(pos.west()));

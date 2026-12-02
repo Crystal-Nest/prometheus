@@ -1,29 +1,21 @@
 package it.crystalnest.prometheus.mixin;
 
-import it.crystalnest.prometheus.api.type.FireTypeChanger;
+import it.crystalnest.prometheus.api.Fire;
+import it.crystalnest.prometheus.api.FireManager;
+import it.crystalnest.prometheus.api.type.FireTyped;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.TorchBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 
 /**
- * Injects into {@link TorchBlock} to alter Fire behavior for consistency.
+ * Injects into {@link TorchBlock} to resolve fire types for standing and wall torches.
  */
 @Mixin(TorchBlock.class)
-public abstract class TorchBlockMixin implements FireTypeChanger {
-  /**
-   * Fire Type.
-   */
-  @Unique
-  private Identifier fireType;
-
+public abstract class TorchBlockMixin implements FireTyped {
   @Override
   public Identifier getFireType() {
-    return fireType;
-  }
-
-  @Override
-  public void setFireType(Identifier fireType) {
-    this.fireType = fireType;
+    TorchBlock block = (TorchBlock) (Object) this;
+    return FireManager.getFireType(block instanceof WallTorchBlock ? Fire.Component.WALL_TORCH_BLOCK : Fire.Component.TORCH_BLOCK, block);
   }
 }

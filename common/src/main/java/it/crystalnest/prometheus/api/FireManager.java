@@ -19,7 +19,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,12 +36,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -199,7 +196,6 @@ public final class FireManager {
     Identifier type = fire.getFireType();
     Fire previous = fires.get(type);
     if (previous == null) {
-      setComponentTypes(fire);
       Map<Identifier, Fire> registered = new LinkedHashMap<>(fires);
       registered.put(type, fire);
       updateFires(registered);
@@ -210,36 +206,6 @@ public final class FireManager {
     }
     Constants.LOGGER.error("Fire [{}] was already registered with the following value: {}", type, previous);
     return null;
-  }
-
-  /**
-   * Assigns the type to bound components that support mutable typing.
-   *
-   * @param fire definition supplying the component IDs and fire type.
-   */
-  private static void setComponentTypes(Fire fire) {
-    Consumer<Optional<Block>> setType = setTypeOrWarn(fire.getFireType());
-    Fire.Component.CAMPFIRE_BLOCK.getOptionalValues(fire).forEach(setType);
-    Fire.Component.LANTERN_BLOCK.getOptionalValues(fire).forEach(setType);
-    Fire.Component.TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
-    Fire.Component.WALL_TORCH_BLOCK.getOptionalValues(fire).forEach(setType);
-  }
-
-  /**
-   * Attempts to set the given fire type to the given block.<br>
-   * Logs a warning if unsuccessful.
-   *
-   * @param fireType fire type.
-   * @return lambda to set the block's fire type if possible.
-   */
-  private static @NotNull Consumer<Optional<Block>> setTypeOrWarn(Identifier fireType) {
-    return value -> value.ifPresent(block -> {
-      if (block instanceof FireTypeChanger fireTypeChanger && (block != Blocks.FIRE || DEFAULT_FIRE_TYPE.equals(fireType))) {
-        fireTypeChanger.setFireType(fireType);
-      } else {
-        Constants.LOGGER.warn("Could not set Fire Type [{}] for block [{}]\nThings might not work as expected!\nYou can ignore this warning if this was intended", fireType, block);
-      }
-    });
   }
 
   /**
@@ -284,7 +250,6 @@ public final class FireManager {
       for (Fire fire : definitions) {
         Identifier type = fire.getFireType();
         if (registered.putIfAbsent(type, fire) == null) {
-          setComponentTypes(fire);
           applied.add(fire);
         } else {
           Constants.LOGGER.error("Unable to register data-driven fire [{}] because its ID is already registered.", type);

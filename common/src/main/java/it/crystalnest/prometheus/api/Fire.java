@@ -44,7 +44,7 @@ public final class Fire {
   private static final StreamCodec<ByteBuf, List<Identifier>> ID_LIST_CODEC = Identifier.STREAM_CODEC.apply(ByteBufCodecs.list());
 
   /**
-   * Codec for the fire settings and ordered source and campfire IDs synchronized to clients.
+   * Codec for the fire settings and ordered block component IDs synchronized to clients.
    */
   public static final StreamCodec<FriendlyByteBuf, Fire> STREAM_CODEC = new StreamCodec<>() {
     @Override
@@ -60,6 +60,9 @@ public final class Fire {
       buffer.writeBoolean(spread.fromCustom());
       ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.SOURCE_BLOCK));
       ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.CAMPFIRE_BLOCK));
+      ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.LANTERN_BLOCK));
+      ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.TORCH_BLOCK));
+      ID_LIST_CODEC.encode(buffer, fire.getComponentList(Component.WALL_TORCH_BLOCK));
     }
 
     @NotNull
@@ -73,6 +76,9 @@ public final class Fire {
       builder.setSpread(new Spread(toTypes, buffer.readBoolean(), buffer.readBoolean()));
       builder.setComponent(Component.SOURCE_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
       builder.setComponent(Component.CAMPFIRE_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
+      builder.setComponent(Component.LANTERN_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
+      builder.setComponent(Component.TORCH_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
+      builder.setComponent(Component.WALL_TORCH_BLOCK, ID_LIST_CODEC.decode(buffer).toArray(Identifier[]::new));
       return builder.build();
     }
   };
@@ -494,16 +500,6 @@ public final class Fire {
      */
     Optional<T> getOptionalValue(Fire fire) {
       return getOptionalValue(fire.getComponent(this));
-    }
-
-    /**
-     * Resolves each ID associated with this component in the given fire as an optional value.
-     *
-     * @param fire {@link Fire}.
-     * @return an unmodifiable list of optional values, empty if the component has no IDs.
-     */
-    List<Optional<T>> getOptionalValues(Fire fire) {
-      return fire.getComponentList(this).stream().map(this::getOptionalValue).toList();
     }
 
     /**
