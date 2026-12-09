@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FireBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -76,7 +76,7 @@ public class CustomFireBlock extends BaseFireBlock implements FireTyped {
    * @return combination of initial and default properties.
    */
   private static Properties addDefaultProperties(Properties properties) {
-    return properties.replaceable().noCollision().instabreak().sound(SoundType.WOOL).pushReaction(PushReaction.POPPED);
+    return properties.replaceable().noCollision().instabreak().sound(BlockSoundSets.WOOL).pushReaction(PushReaction.POPPED);
   }
 
   @Override

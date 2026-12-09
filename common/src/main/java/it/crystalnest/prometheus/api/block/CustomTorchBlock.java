@@ -7,7 +7,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.TorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
@@ -58,7 +58,7 @@ public class CustomTorchBlock extends TorchBlock implements FireTyped {
    * @return combination of initial and default properties.
    */
   private static Properties addDefaultProperties(Properties properties) {
-    return properties.noCollision().instabreak().sound(SoundType.WOOD).pushReaction(PushReaction.POPPED);
+    return properties.noCollision().instabreak().sound(BlockSoundSets.WOOD).pushReaction(PushReaction.POPPED);
   }
 
   @Override

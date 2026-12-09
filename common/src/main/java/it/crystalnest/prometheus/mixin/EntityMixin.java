@@ -104,14 +104,14 @@ public abstract class EntityMixin implements FireTypeChanger {
   }
 
   /**
-   * Wraps the call to {@link Entity#setRemainingFireTicks(int)} inside the method {@link Entity#applyEffectsFromBlocks(List)}.<br>
+   * Wraps the call to {@link Entity#setRemainingFireTicks(int)} inside the method {@link Entity#applyEffectsFromBlocks(List, boolean)}.<br>
    * If the entity is a {@link AbstractHurtingProjectile}, makes sure the fire type persists.
    *
    * @param instance owner of the wrapped method.
    * @param remainingTicks fire duration in ticks.
    * @param original original {@link Operation} being wrapped.
    */
-  @WrapOperation(method = "applyEffectsFromBlocks(Ljava/util/List;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;setRemainingFireTicks(I)V"))
+  @WrapOperation(method = "applyEffectsFromBlocks(Ljava/util/List;Z)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;setRemainingFireTicks(I)V"))
   private void wrapSetRemainingFireTicks(Entity instance, int remainingTicks, Operation<Void> original) {
     if (instance instanceof AbstractHurtingProjectile) {
       FireManager.setOnFire(instance, remainingTicks, ((FireTyped) instance).getFireType(), (entity, duration) -> original.call(entity, Math.round(duration)));

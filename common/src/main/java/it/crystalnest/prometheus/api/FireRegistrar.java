@@ -5,11 +5,9 @@ import it.crystalnest.cobweb.api.pack.generation.input.Inputs;
 import it.crystalnest.cobweb.api.pack.generation.output.Output;
 import it.crystalnest.cobweb.api.pack.generation.output.Outputs;
 import it.crystalnest.cobweb.api.pack.query.PackActivation;
-import it.crystalnest.cobweb.api.platform.PlatformQueries;
 import it.crystalnest.cobweb.api.registry.CobwebEntry;
 import it.crystalnest.cobweb.api.registry.CobwebRegister;
 import it.crystalnest.cobweb.api.registry.CobwebRegistry;
-import it.crystalnest.cobweb.platform.model.Platform;
 import it.crystalnest.prometheus.Constants;
 import it.crystalnest.prometheus.QuadriFunction;
 import it.crystalnest.prometheus.api.block.CustomCampfireBlock;
@@ -20,6 +18,7 @@ import it.crystalnest.prometheus.api.block.CustomWallTorchBlock;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.dispenser.DispenseBehaviorIds;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
@@ -35,7 +34,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import org.apache.commons.lang3.function.TriFunction;
@@ -674,7 +672,8 @@ public final class FireRegistrar {
   /**
    * Registers the fire charge item for the specified fire from the given constructor.<p>
    * <p>
-   * Use of the other {@code registerLanternItem} overloads if you intend to register just one fire charge for your fire.<br>
+   * The item uses Minecraft's fire charge dispenser behavior by default.<br>
+   * Use the other {@code registerFireCharge} overloads to register one charge for your fire.<br>
    * Instead, if you intend to register more than one, use the {@code itemId} parameter of this overload to specify the ID of the fire charge.
    *
    * @param fireType fire type.
@@ -684,12 +683,9 @@ public final class FireRegistrar {
    * @return {@link CobwebEntry} for the fire charge item.
    */
   public static <T extends FireChargeItem> CobwebEntry<T> registerFireCharge(Identifier fireType, String itemId, Function<Item.Properties, T> constructor) {
-    CobwebEntry<T> charge = CobwebRegistry.ofItems(fireMod(fireType)).registerItem(itemId, constructor);
+    CobwebEntry<T> charge = CobwebRegistry.ofItems(fireMod(fireType)).registerItem(itemId, properties -> constructor.apply(properties.dispensed(DispenseBehaviorIds.FIRE_CHARGE)));
     Identifier chargeId = charge.key().identifier();
     TAGS.onGenerate(Inputs.NONE, Outputs.of(Output.TAGS), (context, output) -> output.tags(Registries.ITEM).add(ItemTags.CREEPER_IGNITERS.location(), TagEntry.element(chargeId))).cache(ItemTags.CREEPER_IGNITERS.location() + "/" + chargeId);
-    if (PlatformQueries.loader() == Platform.FABRIC) {
-      DispenserBlock.registerProjectileBehavior(charge.get());
-    }
     return charge;
   }
 
