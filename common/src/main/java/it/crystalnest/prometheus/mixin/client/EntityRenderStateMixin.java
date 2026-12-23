@@ -15,12 +15,14 @@ public abstract class EntityRenderStateMixin implements FireTypeChanger {
   /**
    * Fire type.
    */
+
+  // object so if something searched in render states by types, it wouldn't grab it as a texture identifier
   @Unique
-  private Identifier fireType;
+  private Object fireType;
 
   @Override
   public Identifier getFireType() {
-    return fireType;
+    return (Identifier) fireType;
   }
 
   @Override
